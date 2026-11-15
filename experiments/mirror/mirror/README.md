@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 Lets DeepSeek Harness Desktop on Windows run tasks in WSL. For a task that runs in WSL, the agent, its commands, file access and plugins all run in a DSH inside WSL, while you keep using the Desktop window.
 
-> Beta. Tested with DSH 0.2.2-rc.1, 0.2.2-rc.2 and 0.2.2-rc.3 so far. Please report problems on [GitHub](https://github.com/herenfor/dsh-wsl/issues).
+> Beta. See [tested versions](#tested-versions) for verification scope and report problems on [GitHub](https://github.com/herenfor/dsh-wsl/issues).
 
 ![The new-task page: the sidebar lists Windows and WSL tasks together, the run location is picked under the input box; the desktop pet in the corner is a plugin installed in WSL](https://raw.githubusercontent.com/herenfor/dsh-wsl/main/docs/screenshots/home-en.webp)
 
@@ -17,10 +17,6 @@ Lets DeepSeek Harness Desktop on Windows run tasks in WSL. For a task that runs 
 - **Linux plugins just work**: plugins installed in WSL, including ones that change the interface, work in the Desktop window, and have their own WSL tab on the Plugins page.
 - **Credentials stay out of WSL**: WSL tasks get model credentials from Desktop; nothing is written to the WSL disk.
 - **No official code changed**: built only from plugins and external components, starting and stopping with Desktop.
-
-**rc.3 live verification (2026-11-14):** Windows Desktop and WSL both ran DSH `0.2.2-rc.3`. The `0.1.12-dev.1` candidate verified automatic discovery, persistent migration of old pnpm entries, rc.3 Host / daemon startup, and connection and task mirroring after the first restart. UI behavior was checked through code and state; migration logs were not observed directly. This acceptance did not cover every plugin combination or a second restart.
-
-**0.1.13 local checks (2026-11-14):** the real DSH `0.2.2-rc.3` manager and two isolated Hosts cover wrong-location rejection, removal recovery, retained sessions and reconnection after reinstall; the Chinese notice was checked in a browser screenshot. Desktop is simulated with a private Linux copy, not a native Electron window. The latest use-side record is plugin `0.1.12`, with Desktop / WSL on rc.3: bridge and tuning loaded after restart; `web` was stopped, so creating a session there was not checked online.
 
 ## Requirements
 
@@ -54,6 +50,23 @@ The install box in step 1 also takes these, but a plugin installed this way cann
 
 - From GitHub: `github:herenfor/dsh-wsl#path:/experiments/mirror/mirror`, or for a given version `github:herenfor/dsh-wsl#v0.1.0&path:/experiments/mirror/mirror`.
 - From a local folder: download the repository to Windows and enter the full path of its `experiments/mirror/mirror` folder.
+
+## This update
+
+The WSL plugin page now uses **“This profile only”** and **“Follows web”**, with hover explanations of the profiles inside WSL. Sync failures distinguish the completed change in the current profile from a failed update to the source profile. Chinese and English wording are updated together.
+
+## Tested versions
+
+Tested with DSH **0.2.2-rc.1, 0.2.2-rc.2 and 0.2.2-rc.3**. The scope differs between records:
+
+| Verification | Plugin version | DSH version | Scope |
+| --- | --- | --- | --- |
+| Current local candidate | **0.1.14** | **0.2.2-rc.3** | 64 unit tests; real manager and two isolated Hosts for wrong-location rejection, removal recovery, retained sessions and reinstall; Chinese/English label and sync-failure screenshots |
+| Latest use-side recovery record | **0.1.12** | Desktop / WSL both **0.2.2-rc.3** | Bridge and tuning loaded after configuration repair and restart; `web` was stopped, so creating a session there was not checked online |
+| Historical native Desktop entry acceptance | **0.1.12-dev.1** | Desktop / WSL both **0.2.2-rc.3** | Automatic discovery, persistent old pnpm entry migration, Host / daemon startup and first-restart connection and task mirroring |
+| Earlier compatibility work | Earlier releases | **0.2.2-rc.1, 0.2.2-rc.2** | Historical bridge and plugin-mirroring checks; not a complete rerun of this candidate on these versions |
+
+The current local Desktop is a private Linux simulator; plugin rows and sync failures are browser fixtures, not native Electron acceptance. In the historical entry acceptance, UI was checked through code/state and migration logs were not observed directly; a second restart and all plugin combinations were not covered. This candidate has no new remote native-machine acceptance.
 
 ## Features in detail
 
@@ -89,7 +102,7 @@ Reuse mode detects DSH on PATH and in common standalone install folders, so an e
 
 Desktop runs its WSL tasks in a profile of its own in WSL, `desktop-wsl`. Where its plugins come from depends on the run mode:
 
-- **Reuse your dsh**: plugins follow the `web` profile of your own dsh. Each time Desktop starts the WSL side, the plugins installed in `web`, whether they are on, and their settings are carried over; installing, uninstalling or switching a plugin in the tab below changes `web` too (your own dsh picks it up when it next starts); plugin settings changed in Desktop are written back to `web` at the next start, and when both sides changed one, `web` wins. Desktop's own settings (model, theme, language and so on) are never written to `web`. Plugins installed only in `desktop-wsl` before stay as they are, marked "Desktop only" in the tab. To follow another profile, add `"pluginProfile": "<name>"` to `%USERPROFILE%\.dsh-wsl\config.json`.
+- **Reuse your dsh**: plugins follow the `web` profile of your own dsh. Each time Desktop starts the WSL side, the plugins installed in `web`, whether they are on, and their settings are carried over; installing, uninstalling or switching a plugin in the tab below changes `web` too (your own dsh picks it up when it next starts); plugin settings changed in Desktop are written back to `web` at the next start, and when both sides changed one, `web` wins. Desktop's own settings (model, theme, language and so on) are never written to `web`. Plugins installed only in `desktop-wsl` before stay as they are, marked "This profile only" in the tab. "Follows web" means the plugin follows the `web` profile inside WSL; both labels describe WSL profiles. To follow another profile, add `"pluginProfile": "<name>"` to `%USERPROFILE%\.dsh-wsl\config.json`.
 - **A separate copy for this plugin**: its plugins are its own, starting with the official ones.
 
 Install here:
@@ -124,7 +137,7 @@ Plugins → "WSL (distribution)" → enter an npm package name, git URL or local
 
 ## Known limitations
 
-- Tested only with DSH 0.2.2-rc.1, 0.2.2-rc.2 and 0.2.2-rc.3. Desktop and the DSH in WSL must match in the first two parts of their versions.
+- Desktop and the DSH in WSL must match in the first two parts of their versions; see [tested versions](#tested-versions) for verification scope.
 - In the separate-copy mode, WSL tasks are not shared with your own dsh, and tasks cannot be moved between the two ways yet.
 - Reusing your dsh runs its package directly with Node, with its data in `~/.dsh`. It does not go through launch scripts or wrappers of your own: environment variables, ports or a `DSH_HOME` set there are not applied.
 - When a WSL plugin's patch changes the configuration of an official component (rather than switching it off), that change does not apply in the Desktop window.

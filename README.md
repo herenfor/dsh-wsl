@@ -47,11 +47,24 @@ English · [中文](README.zh.md)
 
 Reuse mode detects DSH on PATH and in common standalone install folders, so an entry usually needs no input. Manual entries are under “Advanced”. Saved pnpm version paths are repaired when the corresponding stable package entry is valid; check again after upgrading to pick up the new version.
 
-**rc.3 live verification (2026-11-14):** Windows Desktop and WSL both ran DSH `0.2.2-rc.3`. The `0.1.12-dev.1` candidate verified automatic discovery, persistent migration of old pnpm entries, rc.3 Host / daemon startup, and connection and task mirroring after the first restart. UI behavior was checked through code and state; migration logs were not observed directly. This acceptance did not cover every plugin combination or a second restart.
+Needs DSH Desktop 0.2.x on Windows 10 or 11, and WSL 2. Feature details, other ways to install, updates, uninstalling, troubleshooting and known limitations are in the [plugin's README](experiments/mirror/mirror/README.md).
 
-**0.1.13 local checks (2026-11-14):** the real DSH `0.2.2-rc.3` manager and two isolated Hosts cover wrong-location rejection, removal recovery, retained sessions and reconnection after reinstall; the Chinese notice was checked in a browser screenshot. Desktop is simulated with a private Linux copy, not a native Electron window. The latest use-side record is plugin `0.1.12`, with Desktop / WSL on rc.3: bridge and tuning loaded after restart; `web` was stopped, so creating a session there was not checked online.
+## This update
 
-Needs DSH Desktop 0.2.x on Windows 10 or 11, and WSL 2. Tested with DSH 0.2.2-rc.1, 0.2.2-rc.2 and 0.2.2-rc.3 so far. Feature details, other ways to install, updates, uninstalling, troubleshooting and known limitations are in the [plugin's README](experiments/mirror/mirror/README.md).
+The WSL plugin page now uses **“This profile only”** and **“Follows web”**, with hover explanations of the profiles inside WSL. Sync failures distinguish the completed change in the current profile from a failed update to the source profile. Chinese and English wording are updated together.
+
+## Tested versions
+
+Tested with DSH **0.2.2-rc.1, 0.2.2-rc.2 and 0.2.2-rc.3**. The scope differs between records:
+
+| Verification | Plugin version | DSH version | Scope |
+| --- | --- | --- | --- |
+| Current local candidate | **0.1.14** | **0.2.2-rc.3** | 64 unit tests; real manager and two isolated Hosts for wrong-location rejection, removal recovery, retained sessions and reinstall; Chinese/English label and sync-failure screenshots |
+| Latest use-side recovery record | **0.1.12** | Desktop / WSL both **0.2.2-rc.3** | Bridge and tuning loaded after configuration repair and restart; `web` was stopped, so creating a session there was not checked online |
+| Historical native Desktop entry acceptance | **0.1.12-dev.1** | Desktop / WSL both **0.2.2-rc.3** | Automatic discovery, persistent old pnpm entry migration, Host / daemon startup and first-restart connection and task mirroring |
+| Earlier compatibility work | Earlier releases | **0.2.2-rc.1, 0.2.2-rc.2** | Historical bridge and plugin-mirroring checks; not a complete rerun of this candidate on these versions |
+
+The current local Desktop is a private Linux simulator; plugin rows and sync failures are browser fixtures, not native Electron acceptance. In the historical entry acceptance, UI was checked through code/state and migration logs were not observed directly; a second restart and all plugin combinations were not covered. This candidate has no new remote native-machine acceptance.
 
 ---
 

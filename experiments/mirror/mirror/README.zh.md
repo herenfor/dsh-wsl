@@ -4,7 +4,7 @@
 
 让 Windows 版 DeepSeek Harness（Desktop）在 WSL 里运行任务。在 WSL 运行的任务，agent、命令、文件读写和插件都在 WSL 里的 DSH 中运行，界面仍然是 Desktop 的窗口。
 
-> 测试版。目前在 DSH 0.2.2-rc.1、0.2.2-rc.2 和 0.2.2-rc.3 上测试过。遇到问题欢迎到 [GitHub](https://github.com/herenfor/dsh-wsl/issues) 反馈。
+> 测试版。验证范围见[已测版本](#已测版本)，问题反馈见 [GitHub](https://github.com/herenfor/dsh-wsl/issues)。
 
 ![新任务页：侧栏同时列出 Windows 和 WSL 的任务，输入框下方选运行位置；右下角的桌宠是装在 WSL 里的插件](https://raw.githubusercontent.com/herenfor/dsh-wsl/main/docs/screenshots/home-zh.webp)
 
@@ -17,10 +17,6 @@
 - **Linux 插件照常用**：装在 WSL 里的插件，包括改界面的，在 Desktop 窗口里也能用；插件页有单独的 WSL 标签页。
 - **凭据不进 WSL**：WSL 任务用的模型凭据向 Desktop 取，不写进 WSL 的磁盘。
 - **不改官方代码**：只用插件和外部组件实现，跟着 Desktop 一起启动和退出。
-
-**rc.3 实测（2026-11-14）**：Windows Desktop 与 WSL 均为 DSH `0.2.2-rc.3`，使用 `0.1.12-dev.1` 候选包确认了入口自动识别、旧 pnpm 路径持久化迁移、rc.3 Host / daemon 启动，以及首次重启后的连接和任务镜像。UI 仅核对代码与状态，迁移日志未直接观察；这次验收未覆盖全部插件组合或第二次重启。
-
-**0.1.13 本机检查（2026-11-14）**：DSH `0.2.2-rc.3` 真实管理器与隔离双 Host，覆盖误装拒绝、卸载恢复、会话保留及重装连接；中文提示经截图检查。Desktop 侧由 Linux 私有副本模拟，尚未验证原生 Electron 窗口。最近使用端记录为插件 `0.1.12`、Desktop / WSL 均为 rc.3：重启后桥接及优化插件正常，`web` 未启动，未在线新建会话。
 
 ## 需要什么
 
@@ -54,6 +50,23 @@
 
 - 从 GitHub 安装：`github:herenfor/dsh-wsl#path:/experiments/mirror/mirror`。指定版本时写成 `github:herenfor/dsh-wsl#v0.1.0&path:/experiments/mirror/mirror`。
 - 从本地文件夹安装：把仓库下载到 Windows 上，填 `experiments/mirror/mirror` 文件夹的完整路径。
+
+## 本次更新
+
+WSL 插件页将「只在 Desktop 中」改为「仅此配置」，将「与 web 共用」改为「跟随 web 配置」，并增加悬停说明。两种标签描述的是 **WSL 内的配置归属**；同步失败时会明确指出当前配置已完成、来源配置未同步。中英文对应更新。
+
+## 已测版本
+
+在 DSH **0.2.2-rc.1、0.2.2-rc.2、0.2.2-rc.3** 上测试过。各次验证的范围不同：
+
+| 验证记录 | 插件版本 | DSH 版本 | 范围 |
+| --- | --- | --- | --- |
+| 本次本机候选 | **0.1.14** | **0.2.2-rc.3** | 64 项单元测试；真实管理器与隔离双 Host 的误装、卸载恢复、会话保留和重装；中英文配置标签与同步失败提示截图 |
+| 最近使用端恢复记录 | **0.1.12** | Desktop / WSL 均 **0.2.2-rc.3** | 修复配置并重启后，桥接及优化插件正常加载；`web` 未启动，未在线新建会话 |
+| 历史原生 Desktop 入口验收 | **0.1.12-dev.1** | Desktop / WSL 均 **0.2.2-rc.3** | 自动发现、旧 pnpm 入口持久化迁移、Host / daemon、首次重启连接与任务镜像 |
+| 更早兼容验证 | 此前发布版本 | **0.2.2-rc.1、0.2.2-rc.2** | 历史桥接与插件镜像验证，不代表本次候选在这些版本完整复测 |
+
+本次 Desktop 侧为 Linux 私有副本模拟，插件列表与同步失败为浏览器 fixture；未验收原生 Electron 窗口。历史入口验收中 UI 仅检查代码/状态，未直接看到迁移日志，未覆盖第二次重启及全部插件组合。本次候选尚无新的远端真机验收。
 
 ## 功能详情
 
@@ -89,7 +102,7 @@
 
 Desktop 在 WSL 里用自己的 profile（`desktop-wsl`）运行任务，插件怎么来取决于运行方式：
 
-- **复用你装的 dsh**：插件跟着你自己 dsh 的 `web` profile 走。每次 Desktop 启动 WSL 端时，`web` 里装的插件、开关状态和插件设置都会带过来；在下面的标签页里安装、卸载、开关插件，也会改到 `web`（你自己的 dsh 下次启动时生效）；在 Desktop 里改的插件设置，下次启动时写回 `web`，两边都改过的以 `web` 为准。模型、主题、语言等 Desktop 自己的设置不会写进 `web`。之前只装在 `desktop-wsl` 里的插件保持原样，标签页里标为「只在 Desktop 中」。想跟着别的 profile，在 `%USERPROFILE%\.dsh-wsl\config.json` 里加 `"pluginProfile": "<名字>"`。
+- **复用你装的 dsh**：插件跟着你自己 dsh 的 `web` profile 走。每次 Desktop 启动 WSL 端时，`web` 里装的插件、开关状态和插件设置都会带过来；在下面的标签页里安装、卸载、开关插件，也会改到 `web`（你自己的 dsh 下次启动时生效）；在 Desktop 里改的插件设置，下次启动时写回 `web`，两边都改过的以 `web` 为准。模型、主题、语言等 Desktop 自己的设置不会写进 `web`。之前只装在 `desktop-wsl` 里的插件保持原样，标签页里标为「仅此配置」；「跟随 web 配置」表示与 WSL 内的 `web` 同步，两种标签都指 WSL 中的配置。想跟着别的 profile，在 `%USERPROFILE%\.dsh-wsl\config.json` 里加 `"pluginProfile": "<名字>"`。
 - **插件专用一份**：插件单独管理，一开始只有官方插件。
 
 在这里安装：
@@ -124,7 +137,7 @@ Desktop 在 WSL 里用自己的 profile（`desktop-wsl`）运行任务，插件�
 
 ## 已知限制
 
-- 只在 DSH 0.2.2-rc.1、0.2.2-rc.2 和 0.2.2-rc.3 上测试过。Desktop 和 WSL 里的 DSH，版本号前两段必须相同。
+- Desktop 和 WSL 里的 DSH，版本号前两段必须相同；实测范围见[已测版本](#已测版本)。
 - 插件专用模式下，WSL 的任务和你自己的 dsh 不互通，目前也不能在两种方式之间搬任务。
 - 复用你的 dsh 时，插件直接用 Node 运行那份 DSH 包，数据在 `~/.dsh`；不经过你自己的启动脚本或包装器，那里设置的环境变量、端口、`DSH_HOME` 都不会生效。
 - WSL 里的插件如果用补丁改了官方组件的配置（而不是关掉它），这个改动在 Desktop 窗口里不生效。

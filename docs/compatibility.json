@@ -10,17 +10,17 @@
     "desktopDshVersion": "0.2.2-rc.3",
     "wslDshVersion": "0.2.2-rc.3",
     "scope": "使用端修复配置后重启：桥接连接、两端 rc.3、优化插件加载、旧包路径及重复补丁清理",
-    "limits": "使用端 web 未启动，未在线新建会话；这是已发布 0.1.12 的恢复记录，不是 0.1.13 新代码的原生 Desktop 验收"
+    "limits": "使用端 web 未启动，未在线新建会话；这是已发布 0.1.12 的历史恢复记录，不代表当前候选包的原生 Desktop 验收"
   },
   "localInstallationVerification": {
-    "date": "2026-11-14",
-    "pluginBaseVersion": "0.1.12",
+    "date": "2026-11-16",
+    "pluginBaseVersion": "0.1.13",
+    "pluginVersion": "0.1.14",
     "status": "release-candidate-tested-locally",
     "dshVersion": "0.2.2-rc.3",
     "unitTestsPassed": 64,
-    "scope": "本机真实 DSH 管理器、两个隔离 Host：误装拒绝、卸载恢复、新建及原有会话、重装连接；浏览器中文提示经截图检查",
-    "limits": "Windows Desktop 由 Linux 私有副本模拟；没有改动生产 profile 或远端机器；不等于原生 Electron 窗口验收",
-    "pluginVersion": "0.1.13"
+    "scope": "真实 DSH 管理器与隔离双 Host：误装拒绝、卸载恢复、原有及新建会话、重装连接；真实页面中英文标签、悬停说明及同步失败提示截图核验",
+    "limits": "Desktop 由 Linux 私有副本模拟；插件列表和同步失败为浏览器 fixture；无生产 profile 改动，不是原生 Electron 或远端本次候选验收"
   },
   "entryMigrationAcceptance": {
     "date": "2026-11-14",

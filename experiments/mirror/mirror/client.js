@@ -130,8 +130,8 @@ window.__ModuleLoader__.load({
         reuseWhere: '位置：{dir}', needsNodeMin: 'WSL 里没有找到 Node.js {min} 或更新的版本（这份 DSH 要求的）。', needsNodeManager: '用 nvm 等工具管理 Node 的话，也可以自己装一个 Node {major}（例如 nvm install {major}），再点「重新检查」，插件会找到它。',
         checkedTitle: '查过的位置', checkedNode: 'Node.js（需要 {min} 或更新）', checkedNone: '（一个也没找到）', seenFound: '找到', seenMissing: '不存在', seenNotDsh: '不是 DSH', nodeUsable: '可用', nodeTooOld: '版本太低',
         bridgeLogAt: '连接日志（含 WSL 端启动时的报错）在 Windows 上的 ', probeLogAt: '完整的检查输出在 Windows 上的 ', reuseLocal: '你的 dsh 不是 npm 全局安装的（在 {dir}），插件不替你更新它，以免装出第二份。请用你自己的方式把它更新到 {version}，再点「重新检查」。',
-        followIntro: '复用模式：这里的第三方插件跟着你自己的 dsh（profile {from}）走。在这里安装、卸载、开关，也会改到 {from}；你自己的 dsh 下次启动时生效。插件的设置两边共用，模型、主题等 Desktop 设置不会改到 {from}。',
-        followTag: '与 {from} 共用', onlyHereTag: '只在 Desktop 中', followFailed: '已在 Desktop 中完成，但没能同步到你的 {from}：{error}',
+        followIntro: '复用模式：当前是 WSL 中供 Desktop 使用的配置（desktop-wsl），第三方插件跟随你自己的 dsh（配置 {from}）。在这里安装、卸载、开关，也会改到 {from}；你自己的 dsh 下次启动时生效。插件设置会同步，模型、主题等 Desktop 设置不会同步到 {from}。',
+        followTag: '跟随 {from} 配置', onlyHereTag: '仅此配置', followTagHint: '与 WSL 中的 {from} 配置同步插件安装、开关和插件设置。', onlyHereTagHint: '当前配置是 WSL 中的 desktop-wsl，供 Desktop 的 WSL 任务使用。此插件未跟随 {from} 配置同步。', followFailed: '已在 WSL 当前配置中完成，但未能同步到 {from} 配置：{error}',
         backTo: '返回 {distro} 插件', detailNotConnected: '{distro} 端还没有连接。', detailMissing: '{distro} 里没有找到 {name}，可能已经卸载。', experimental: '实验性',
         enableIn: '在 {distro} 中启用 {name}', rowToggle: '开关组件 {name}', parts: '包含的组件', partsDisabled: '插件停用时，组件开关不可用。', source: '来源',
       },
@@ -194,8 +194,8 @@ window.__ModuleLoader__.load({
         reuseWhere: 'Location: {dir}', needsNodeMin: 'No Node.js {min} or newer was found in WSL (this DSH requires it).', needsNodeManager: 'If you manage Node with nvm or a similar tool, you can also install Node {major} yourself (for example nvm install {major}) and click "Check again"; the plugin finds it.',
         checkedTitle: 'Where setup looked', checkedNode: 'Node.js (needs {min} or newer)', checkedNone: '(none found)', seenFound: 'found', seenMissing: 'not there', seenNotDsh: 'not DSH', nodeUsable: 'usable', nodeTooOld: 'too old',
         bridgeLogAt: "The connection log (including the WSL side's start-up errors) is on Windows at ", probeLogAt: 'The full check output is on Windows at ', reuseLocal: 'Your dsh is not an npm global install (it is in {dir}), so the plugin does not update it, which would put a second copy beside it. Update it to {version} your own way, then click "Check again".',
-        followIntro: "Reuse mode: the third-party plugins here follow your own dsh (profile {from}). Installing, uninstalling or switching one here changes {from} too, which your own dsh picks up when it next starts. Plugin settings are shared; Desktop's settings such as model and theme are not written to {from}.",
-        followTag: 'shared with {from}', onlyHereTag: 'Desktop only', followFailed: 'Done in Desktop, but not carried to your {from}: {error}',
+        followIntro: "Reuse mode: this is the WSL profile used by Desktop (desktop-wsl). Third-party plugins follow your own dsh (profile {from}). Installing, uninstalling or switching one here changes {from} too, which your own dsh picks up when it next starts. Plugin settings are synced; Desktop's settings such as model and theme are not written to {from}.",
+        followTag: 'Follows {from}', onlyHereTag: 'This profile only', followTagHint: 'Plugin installation, switches and settings are synced with the {from} profile in WSL.', onlyHereTagHint: 'The current profile is desktop-wsl in WSL, used for Desktop tasks that run in WSL. This plugin does not follow the {from} profile.', followFailed: 'Done in the current WSL profile, but not synced to profile {from}: {error}',
         backTo: 'Back to {distro} plugins', detailNotConnected: '{distro} is not connected.', detailMissing: '{name} was not found in {distro}; it may have been uninstalled.', experimental: 'Experimental',
         enableIn: 'Enable {name} in {distro}', rowToggle: 'Turn component {name} on or off', parts: 'Components', partsDisabled: 'Component switches are unavailable while the plugin is disabled.', source: 'Source',
       },
@@ -886,11 +886,11 @@ window.__ModuleLoader__.load({
       const distro = state?.distro ? t('wslDistro', { distro: state.distro }) : 'WSL'
       const intro = h('p', { style: { margin: '0 0 16px', fontSize: 13, color: MUTED, lineHeight: 1.6 } }, t('tabIntro', { distro }),
         state?.follow ? h('span', { style: { display: 'block', marginTop: 6 } }, t('followIntro', { from: state.follow.from })) : null)
-      // Reuse mode: which plugins follow the person's own profile, and which live in Desktop's alone.
+      // Reuse mode compares two profiles inside WSL, not Windows with WSL.
       const followTag = (b) => {
         if (!state?.follow || b.official) return null
         const shared = state.follow.names.includes(b.name)
-        return h('span', { style: { fontSize: 11, padding: '1px 6px', borderRadius: 6, border: `1px solid ${BORDER}`, color: shared ? MUTED : FAINT, whiteSpace: 'nowrap' } }, shared ? t('followTag', { from: state.follow.from }) : t('onlyHereTag'))
+        return h('span', { title: t(shared ? 'followTagHint' : 'onlyHereTagHint', { from: state.follow.from }), style: { fontSize: 11, padding: '1px 6px', borderRadius: 6, border: `1px solid ${BORDER}`, color: shared ? MUTED : FAINT, whiteSpace: 'nowrap' } }, shared ? t('followTag', { from: state.follow.from }) : t('onlyHereTag'))
       }
       if (open !== null) return h(WslBundlePage, { name: open, distro, onBack: () => { setOpen(null); void load() } })
       if (state === null) return h('div', { style: { padding: 24, color: FAINT, fontSize: 13 } }, t('loading'))

@@ -284,3 +284,11 @@ Windows 桥接包只声明支持 `win32`，入口再次检查平台；在 WSL �
 修复 follow 把依赖清单里的 `0.2.17` 当作包名安装的问题：转换为包含包名的目标，保留版本范围、npm 别名及本地/git 来源。同步失败保留 stdout、stderr 的有界诊断；插件详情页也显示一边成功、另一边未同步的情况。
 
 本机 DSH `0.2.2-rc.3`：64 项单元测试，以及真实管理器和隔离双 Host 的误装、卸载、会话保留与重装流程通过，中文错误提示经浏览器截图检查。Desktop 一侧为 Linux 私有副本模拟，不能等同原生 Electron 窗口验收。历史真机记录与本次本机范围分别记在 `compatibility.json`。安装和卸载的数据边界见 [installation-safety.md](installation-safety.md)。
+
+## 0.1.14：说清 WSL 内的配置归属（2026-11-16）
+
+复用模式的插件标签以前写“只在 Desktop 中”“与 web 共用”，容易被理解为 Windows 与 WSL 两边。实际比较的是 WSL 内供 Desktop 使用的 desktop-wsl 与用户来源 profile。
+
+改为“仅此配置”“跟随 web 配置”，增加悬停说明；同步失败说明当前 WSL 配置已完成、来源 profile 未同步。中英文同步更新。原有插件跟随和同步行为保持原契约。
+
+本次单元、隔离生命周期和浏览器截图的版本及范围集中见根目录/包目录 README 的“已测版本”表，机器可读记录见 compatibility.json。没有把旧的原生 Desktop 验收视为本次候选的远端验收。

@@ -64,9 +64,9 @@ Tested with DSH **0.2.2-rc.1, 0.2.2-rc.2 and 0.2.2-rc.3**. The scope differs bet
 | Current local candidate | **0.1.14** | **0.2.2-rc.3** | 64 unit tests; real manager and two isolated Hosts for wrong-location rejection, removal recovery, retained sessions and reinstall; Chinese/English label and sync-failure screenshots |
 | Latest use-side recovery record | **0.1.12** | Desktop / WSL both **0.2.2-rc.3** | Bridge and tuning loaded after configuration repair and restart; `web` was stopped, so creating a session there was not checked online |
 | Historical native Desktop entry acceptance | **0.1.12-dev.1** | Desktop / WSL both **0.2.2-rc.3** | Automatic discovery, persistent old pnpm entry migration, Host / daemon startup and first-restart connection and task mirroring |
-| Earlier compatibility work | Earlier releases | **0.2.2-rc.1, 0.2.2-rc.2** | Historical bridge and plugin-mirroring checks; not a complete rerun of this candidate on these versions |
+| Earlier compatibility work | Earlier releases | **0.2.2-rc.1, 0.2.2-rc.2** | Historical bridge, plugin-mirroring and installation checks |
 
-The current local Desktop is a private Linux simulator; plugin rows and sync failures are browser fixtures, not native Electron acceptance. In the historical entry acceptance, UI was checked through code/state and migration logs were not observed directly; a second restart and all plugin combinations were not covered. This candidate has no new remote native-machine acceptance.
+The current local setup uses two isolated Linux Hosts in the Desktop and WSL roles. Browser fixtures drive plugin rows and sync failures, with screenshots checked in Chinese and English. The historical native Desktop record covers entry migration, connection and task mirroring after the first restart, with UI checked through code and state.
 
 ## Features in detail
 

@@ -292,3 +292,11 @@ Windows 桥接包只声明支持 `win32`，入口再次检查平台；在 WSL �
 改为“仅此配置”“跟随 web 配置”，增加悬停说明；同步失败说明当前 WSL 配置已完成、来源 profile 未同步。中英文同步更新。原有插件跟随和同步行为保持原契约。
 
 本次单元、隔离生命周期和浏览器截图的版本及范围集中见根目录/包目录 README 的“已测版本”表，机器可读记录见 compatibility.json。没有把旧的原生 Desktop 验收视为本次候选的远端验收。
+
+## 0.1.15：WSL 插件安装预览与手动更新（待发布）
+
+- WSL 详情页接入官方 `listVersions` / `updateBundle`，明确选择测试版；保持原生兼容检查、执行、失败恢复。更新只由用户点击触发。
+- 安装前使用官方 `dsh-plugin-detail` 文档与图片读取器、官方 `DetailDocument` 组件预览准确 npm 版本的说明；网络读取失败可以重试，不阻止安装。Git / tarball 的安装检查沿用原接口，安装后可查看说明。
+- `@beta` 安装改为检查后锁定准确版本，带原生 `expected` 校验；防止 pnpm 冷静期将新预发布标签改选到 `0.0.0-stage`。不全局关闭冷静期或改 pnpm 安全配置。
+- 安装错误保留 diagnostic / pnpm 日志路径；更新跟随源 profile 的同一准确版本，保留其停用状态；未跟随的插件只更新当前 profile。
+- 本机隔离双 Host、DSH rc.3、Chromium 验证；Windows Desktop 实际使用端尚未验证此版本。

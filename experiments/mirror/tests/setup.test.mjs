@@ -130,7 +130,7 @@ test('bridge files are copied once per content stamp', () => {
   const plugin = mkdtempSync(join(tmpdir(), 'dsh-wsl-plugin-'))
   mkdirSync(join(plugin, 'transport')); mkdirSync(join(plugin, 'agent'))
   writeFileSync(join(plugin, 'transport', 'daemon.mjs'), 'one'); writeFileSync(join(plugin, 'agent', 'package.json'), '{}')
-  writeFileSync(join(plugin, 'transport', 'mux.mjs'), ''); writeFileSync(join(plugin, 'agent', 'index.mjs'), '')
+  writeFileSync(join(plugin, 'transport', 'mux.mjs'), ''); writeFileSync(join(plugin, 'agent', 'index.mjs'), ''); writeFileSync(join(plugin, 'agent', 'preview.mjs'), '')
   const home = mkdtempSync(join(tmpdir(), 'dsh-wsl-home-'))
   const first = installBridgeFiles(plugin, home)
   assert.equal(first.copied, true)
@@ -146,7 +146,7 @@ test('bridge files are copied once per content stamp', () => {
 test('bridge files are copied when the plugin is installed under node_modules (every npm install)', () => {
   // 0.1.3 and earlier judged the whole path, so everything was skipped and only the STAMP was written.
   const plugin = join(mkdtempSync(join(tmpdir(), 'dsh-wsl-npm-')), 'node_modules', '@herenfor', 'dsh-wsl')
-  for (const f of ['transport/daemon.mjs', 'transport/mux.mjs', 'transport/client.mjs', 'agent/index.mjs', 'agent/package.json', 'agent/node_modules/dep/index.js', 'agent/lib/part.mjs']) {
+  for (const f of ['transport/daemon.mjs', 'transport/mux.mjs', 'transport/client.mjs', 'agent/index.mjs', 'agent/preview.mjs', 'agent/package.json', 'agent/node_modules/dep/index.js', 'agent/lib/part.mjs']) {
     mkdirSync(join(plugin, f, '..'), { recursive: true }); writeFileSync(join(plugin, f), f)
   }
   const home = mkdtempSync(join(tmpdir(), 'dsh-wsl-home-'))

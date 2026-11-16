@@ -1,5 +1,7 @@
 # DSH WSL run mode
 
+**Coming in 0.1.15:** Manually check for and install updates from a WSL plugin’s detail page, with explicit prerelease selection. Preview an npm plugin’s description before installation. Tags resolve to an exact version before the native installer runs and verifies the result; failures show diagnostics and logs. Existing sessions, settings and enabled states are preserved.
+
 English | [中文](README.zh.md)
 
 Lets DeepSeek Harness Desktop on Windows run tasks in WSL. For a task that runs in WSL, the agent, its commands, file access and plugins all run in a DSH inside WSL, while you keep using the Desktop window.

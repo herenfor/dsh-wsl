@@ -341,7 +341,7 @@ export function promptFor(status, desktopVersion, lang = 'zh') {
 // node_modules folder (every npm install) yet wrote the STAMP.
 const BRIDGE_LAYOUT = 2
 /** Files the WSL side cannot start without: a bridge missing one is copied again whatever its STAMP says. */
-export const BRIDGE_REQUIRED = ['transport/daemon.mjs', 'transport/mux.mjs', 'agent/index.mjs', 'agent/package.json']
+export const BRIDGE_REQUIRED = ['transport/daemon.mjs', 'transport/mux.mjs', 'agent/index.mjs', 'agent/preview.mjs', 'agent/package.json']
 
 /** The files under `dir`, as paths relative to it ('/'-separated, sorted), leaving out nested node_modules. */
 function filesUnder(dir, prefix = '') {

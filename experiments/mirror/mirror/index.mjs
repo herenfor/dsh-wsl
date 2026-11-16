@@ -15,7 +15,7 @@ import { startBridge } from './transport/client.mjs'
 import { mergeGraphs, requestedPackages, compatibleReleases } from './merge.mjs'
 import { DROP_RESPONSE_HEADERS, eventStreamRewriter, FORWARD_REQUEST_HEADERS, isJson, routesToForward } from './routes.mjs'
 import { mergeDescribe, settingsMethod, SETTINGS_WRITES, sharedNamespaces, syncOps } from './settings.mjs'
-import { wslBundles, wslBundlePage } from './plugins.mjs'
+import { wslBundles, wslBundlePage, inspectedInstall } from './plugins.mjs'
 import { toWslSpec, wslFilePath } from './paths.mjs'
 import { installSessionRouting } from './routing.mjs'
 import { createChoices, intendedSection, overlayView, REFERENCE_NAMESPACES, resolveSection, wslSection } from './refs.mjs'
@@ -422,7 +422,14 @@ export async function apply(ctx, config = {}) {
             disable: () => callWsl('setBundleEnabled', { name: body.name, enabled: false }),
             remove: () => callWsl('removeBundle', { name: body.name }),
             inspect: () => callWsl('inspect', { spec: toWslSpec(String(body.spec ?? '')) }),
-            install: () => callWsl('installBundle', { spec: toWslSpec(String(body.spec ?? '')), options: { enabled: true } }),
+            install: async () => {
+              const spec = toWslSpec(String(body.spec ?? ''))
+              const inspection = await callWsl('inspect', { spec })
+              if (wslRequestProblem({ action: 'inspect', name: inspection?.name }) === 'wrong-host') throw new Error(wrongHostMessage(true))
+              return callWsl('installBundle', inspectedInstall(spec, inspection, body.expected))
+            },
+            versions: () => callWsl('listVersions', { name: body.name, options: {} }),
+            update: () => callWsl('updateBundle', { name: body.name, version: body.version, options: { ...(body.registry === undefined ? {} : { registry: body.registry }) } }),
             // One component of a bundle, by its Loader entry id, as the official bundle page switches rows.
             row: () => callWsl('setPluginEnabled', { id: body.entryId, enabled: body.enabled === true }),
           }[body.action]
@@ -432,9 +439,10 @@ export async function apply(ctx, config = {}) {
           if (body.action === 'inspect' && wslRequestProblem({ action: 'inspect', name: result?.name }) === 'wrong-host') return reply({ connected: true, distro, error: pick({ zh: wrongHostMessage(true), en: wrongHostMessage() }) })
           // Followed: the person's own profile gets the same change (after this one worked here).
           let follow
-          if (['install', 'remove', 'enable', 'disable'].includes(body.action) && typeof body.name === 'string' && !result?.error && result?.application !== 'failed') {
+          const change = body.action === 'update' ? result?.result : result
+          if (['install', 'update', 'remove', 'enable', 'disable'].includes(body.action) && typeof body.name === 'string' && !change?.error && ['applied', 'restart-required'].includes(change?.application)) {
             const info = await followInfo()
-            if (info.from) follow = await followChange({ action: body.action, name: body.name, spec: toWslSpec(String(body.spec ?? '')) })
+            if (info.from && (body.action !== 'update' || info.names?.includes(body.name))) follow = await followChange({ action: body.action, name: body.name, spec: toWslSpec(String(body.spec ?? '')) })
           }
           return reply({ connected: true, distro, result, ...(follow ? { follow } : {}) })
         }
@@ -443,6 +451,10 @@ export async function apply(ctx, config = {}) {
         if (name !== null) {
           // One bundle's page; its document is read on its own, so a failed read leaves the rest of the page.
           if (query.has('language')) {
+            if (query.get('preview') === '1') {
+              const upstream = await remoteFetch(`/wsl-bridge/plugin-preview?${query}`, { headers: { cookie: await cookie() } })
+              return reply({ connected: true, distro, ...await upstream.json() })
+            }
             try { return reply({ connected: true, distro, detail: await callWsl('readBundleDetail', { name, language: query.get('language'), options: { npmFileSources: [] } }) }) } catch (error) { return reply({ connected: true, distro, detailError: error.code === 'plugin-manager/detail-unavailable' ? 'unavailable' : 'other', error: error.message }) }
           }
           const [bundles, plugins] = await Promise.all([callWsl('listBundles', {}), callWsl('listPlugins', {})])
@@ -462,7 +474,10 @@ export async function apply(ctx, config = {}) {
       noteLanguage(req)
       if (remoteGraph === undefined) { res.writeHead(503); res.end(); return }
       try {
-        const upstream = await remoteFetch(`/api/plugin-manager/detail-file${new URL(req.url, 'http://x').search}`, { headers: { cookie: await cookie() } })
+        const query = new URL(req.url, 'http://x').searchParams
+        const preview = query.get('preview') === '1'
+        if (preview) { query.set('name', query.get('bundle') ?? ''); query.set('image', query.get('path') ?? '') }
+        const upstream = await remoteFetch(`${preview ? '/wsl-bridge/plugin-preview' : '/api/plugin-manager/detail-file'}?${query}`, { headers: { cookie: await cookie() } })
         res.writeHead(upstream.status, { 'content-type': upstream.headers.get('content-type') ?? 'application/octet-stream', 'cache-control': 'no-store' })
         res.end(Buffer.from(await upstream.arrayBuffer()))
       } catch (error) { if (!res.headersSent) res.writeHead(502); res.end() }

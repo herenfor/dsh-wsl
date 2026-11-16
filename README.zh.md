@@ -4,6 +4,8 @@
 
 # dsh-wsl
 
+**下一版 0.1.15：** WSL 插件详情页支持手动检查版本、选择正式版或测试版并更新；安装前可预览 npm 插件的说明文档。标签先解析为明确版本，再交给官方安装器安装并核对版本；失败可查看具体诊断和日志。现有会话、配置和启停状态保留。
+
 **让 Windows 版 DeepSeek Harness 把任务放进 WSL 运行，界面还是 Desktop 的窗口**
 
 [![npm](https://img.shields.io/npm/v/@herenfor/dsh-wsl?label=npm&color=cb3837)](https://www.npmjs.com/package/@herenfor/dsh-wsl) ![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4d6bfe) ![测试版](https://img.shields.io/badge/%E7%8A%B6%E6%80%81-%E6%B5%8B%E8%AF%95%E7%89%88-orange) [![MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)

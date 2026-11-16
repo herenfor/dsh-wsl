@@ -4,6 +4,8 @@
 
 # dsh-wsl
 
+**Coming in 0.1.15:** Manually check for and install updates from a WSL plugin’s detail page, with explicit prerelease selection. Preview an npm plugin’s description before installation. Tags resolve to an exact version before the native installer runs and verifies the result; failures show diagnostics and logs. Existing sessions, settings and enabled states are preserved.
+
 **Run DeepSeek Harness tasks in WSL from the Windows Desktop window**
 
 [![npm](https://img.shields.io/npm/v/@herenfor/dsh-wsl?label=npm&color=cb3837)](https://www.npmjs.com/package/@herenfor/dsh-wsl) ![DSH 0.2.x](https://img.shields.io/badge/DSH-0.2.x-4d6bfe) ![beta](https://img.shields.io/badge/status-beta-orange) [![MIT](https://img.shields.io/badge/license-MIT-2ea44f)](LICENSE)

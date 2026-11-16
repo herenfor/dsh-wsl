@@ -1,5 +1,7 @@
 # DSH WSL 运行模式
 
+**下一版 0.1.15：** WSL 插件详情页支持手动检查版本、选择正式版或测试版并更新；安装前可预览 npm 插件的说明文档。标签先解析为明确版本，再交给官方安装器安装并核对版本；失败可查看具体诊断和日志。现有会话、配置和启停状态保留。
+
 [English](README.md) | 中文
 
 让 Windows 版 DeepSeek Harness（Desktop）在 WSL 里运行任务。在 WSL 运行的任务，agent、命令、文件读写和插件都在 WSL 里的 DSH 中运行，界面仍然是 Desktop 的窗口。

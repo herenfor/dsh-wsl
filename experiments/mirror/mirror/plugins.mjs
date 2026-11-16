@@ -32,9 +32,21 @@ export function wslBundles(bundles) {
       installed: !!b.installed,
       enabled: !!b.enabled,
       availability: b.availability,
-      ...(b.error ? { error: b.error.message ?? String(b.error.code ?? b.error) } : {}),
+      ...(b.update ? { update: b.update } : {}),
+      ...(b.error ? { error: b.error.diagnostic || b.error.message || String(b.error.code ?? b.error) } : {}),
     }))
     .sort((a, b) => Number(a.official) - Number(b.official))
+}
+
+/** Pin an inspected registry target before pnpm's tag/age filtering can choose another version. */
+export function inspectedInstall(spec, inspection, expected) {
+  if (inspection?.status !== 'accepted') throw new Error(inspection?.reason ?? 'Package inspection failed')
+  if (inspection.bundle === false) throw new Error('This package declares no DSH bundle')
+  if (inspection.kind !== 'registry') return { spec, options: { enabled: true } }
+  const { name, version, registry } = inspection
+  if (typeof name !== 'string' || typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(version)) throw new Error('The registry returned no exact package version')
+  if (expected && (expected.name !== name || expected.version !== version)) throw new Error('The package changed since inspection. Check it again before installing.')
+  return { spec: `${name}@${version}`, options: { enabled: true, saveExact: true, expected: { name, version }, registry } }
 }
 
 // Official bundles the official page marks as experimental (its own list, by name).

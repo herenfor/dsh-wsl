@@ -29,5 +29,12 @@
     "wslDshVersion": "0.2.2-rc.3",
     "scope": "真实 Windows Desktop：自动识别、旧 pnpm 路径持久化迁移、rc.3 Host/daemon、首次重启后的连接与任务镜像",
     "limits": "UI 仅代码/状态确认；未直接观察迁移日志，未覆盖第二次重启及所有插件组合"
+  },
+  "localVerification": {
+    "date": "2026-11-16",
+    "pluginVersion": "0.1.15",
+    "dshVersion": "0.2.2-rc.3",
+    "scope": "Isolated dual Linux Hosts simulating Desktop and WSL, Chromium UI: npm README before install, beta pinned installation, native version query and button update, follow versions and disabled states; 68 unit tests.",
+    "limits": "Windows Desktop production has not been tested with 0.1.15."
   }
 }

@@ -11,7 +11,7 @@ export function admitsHost(platform, manifest, fakeTransport) {
 
 /** Native package validation still owns all specs except these recognizable installation mistakes. */
 export function wslRequestProblem(body) {
-  if (!['inspect', 'install', 'enable'].includes(body.action)) return undefined
+  if (!['inspect', 'install', 'enable', 'update'].includes(body.action)) return undefined
   const spec = String(body.spec ?? '').trim()
   if (body.name === WINDOWS_BUNDLE || /^@herenfor\/dsh-wsl(?:@|$)/.test(spec)) return 'wrong-host'
   if (body.action !== 'enable' && /^[v=~^]?\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(spec)) return 'version-only'

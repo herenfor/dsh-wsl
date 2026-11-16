@@ -189,16 +189,19 @@ export function followState(to, stateDir = STATE_DIR) {
  * install (spec, name), remove (name), enable / disable (name). The person's own DSH sees it when it next starts.
  */
 export function changeSource({ home, from, action, name, spec, run }) {
-  if (name === WINDOWS_BUNDLE && (action === 'install' || action === 'enable')) return { error: `${WINDOWS_BUNDLE} belongs in Windows Desktop, not a WSL profile` }
+  if (name === WINDOWS_BUNDLE && ['install', 'enable', 'update'].includes(action)) return { error: `${WINDOWS_BUNDLE} belongs in Windows Desktop, not a WSL profile` }
   const dir = join(home, 'profiles', from)
   const file = join(dir, 'package.json')
   const pkg = readJson(file)
   if (!pkg) return { skipped: `no profile ${from}` }
   const official = typeof name === 'string' && name.startsWith('@deepseek-ai/')
   const has = typeof name === 'string' && (official || name in (pkg.dependencies ?? {}))
-  if (action === 'install') {
-    const r = run(['plugin', '--profile', from, 'add', spec])
+  if (action === 'install' || action === 'update') {
+    if (action === 'update' && !has) return { skipped: 'not in the source' }
+    const r = run(['plugin', '--profile', from, 'add', ...(action === 'update' ? ['--save-exact'] : []), spec])
     if (r.status !== 0) return { error: runError(r) }
+    // Updating a package must not turn a disabled bundle back on in the source profile.
+    if (action === 'update') return { ok: true }
   } else if (action === 'remove') {
     if (!(name in (pkg.dependencies ?? {}))) return { skipped: 'not in the source' }
     const r = run(['plugin', '--profile', from, 'remove', name])

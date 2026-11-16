@@ -109,6 +109,7 @@ window.__ModuleLoader__.load({
         wslDistro: 'WSL（{distro}）',
         afterRestart: '需要重启才生效：完全退出 Desktop，等 5 秒以上再打开', afterFailed: '失败', afterOverridden: '被配置覆盖，没有生效', afterCancelled: '已取消', applied: '已生效',
         outcome: '{what}：{result}', actionFailed: '{what}失败：{error}',
+        actUpdate: '更新 {name}', checkUpdates: '检查更新', updateTo: '更新到 {version}', showPrereleases: '显示测试版', noUpdates: '没有符合条件的新版本', checkingUpdates: '正在查询版本…', updatingPlugin: '正在更新…', updateFailed: '插件操作失败，详细原因见下方', errorDetails: '查看错误详情', operationLog: '日志：{path}', restoreFailed: '更新失败，旧版本恢复也未成功，请查看详细日志。', restoredVersion: '更新未完成，已恢复旧版本 {version}。',
         actEnable: '启用 {name}', actDisable: '停用 {name}', actRemove: '卸载 {name}', actInstall: '安装 {name}', actRowOn: '打开 {name}', actRowOff: '关闭 {name}',
         tabIntro: '这里是装在 {distro} 里的插件，只对在 WSL 中运行的任务生效。Windows 的插件在「已安装」页管理，两边互不影响。',
         tabNotConnected: '{distro} 端还没有连接。连上后这里会列出它的插件。', tabNotConnectedNote: '{distro} 端：{note}。连上后这里会列出它的插件。',
@@ -173,6 +174,7 @@ window.__ModuleLoader__.load({
         wslDistro: 'WSL ({distro})',
         afterRestart: 'takes effect after a restart: quit Desktop completely, wait at least 5 seconds, then open it again', afterFailed: 'failed', afterOverridden: 'overridden by configuration, so it did not take effect', afterCancelled: 'cancelled', applied: 'done',
         outcome: '{what}: {result}', actionFailed: '{what} failed: {error}',
+        actUpdate: 'Update {name}', checkUpdates: 'Check for updates', updateTo: 'Update to {version}', showPrereleases: 'Show prereleases', noUpdates: 'No eligible newer versions', checkingUpdates: 'Checking versions…', updatingPlugin: 'Updating…', updateFailed: 'The plugin operation failed; see the diagnostic below', errorDetails: 'View error details', operationLog: 'Log: {path}', restoreFailed: 'The update and restoration both failed. See the diagnostic log.', restoredVersion: 'The update did not finish; restored version {version}.',
         actEnable: 'Enable {name}', actDisable: 'Disable {name}', actRemove: 'Uninstall {name}', actInstall: 'Install {name}', actRowOn: 'Turn on {name}', actRowOff: 'Turn off {name}',
         tabIntro: 'These plugins are installed in {distro} and apply only to tasks that run in WSL. Windows plugins are managed on the Installed tab; the two sides do not affect each other.',
         tabNotConnected: '{distro} is not connected yet. Its plugins are listed here once it connects.', tabNotConnectedNote: '{distro}: {note}. Its plugins are listed here once it connects.',
@@ -699,9 +701,54 @@ window.__ModuleLoader__.load({
     const AFTER = { 'restart-required': 'afterRestart', failed: 'afterFailed', overridden: 'afterOverridden', cancelled: 'afterCancelled' }
     /** The line an action's outcome becomes on the page. */
     const outcomeText = (what, result) => {
+      const update = result?.result ? result : null
+      result = update?.result ?? result
       const app = result?.application
-      if (result?.error) return { text: t('actionFailed', { what, error: result.error.message ?? result.error.code }), error: true }
+      if (result?.error) {
+        const detail = result.error.diagnostic || result.error.message || result.packageResult?.output
+        const restored = update?.restore
+        return { text: t('actionFailed', { what, error: result.error.code === 'operation-error' ? t('updateFailed') : result.error.message ?? result.error.code }) + (restored ? ' ' + t(!restored.error && ['applied', 'restart-required'].includes(restored.application) ? 'restoredVersion' : 'restoreFailed', { version: update.from }) : ''), error: true,
+          details: [detail, restored?.error?.diagnostic, restored?.packageResult?.output].filter(Boolean).join('\n'), logPath: result.packageResult?.logPath }
+      }
       return { text: t('outcome', { what, result: app && app !== 'applied' ? (AFTER[app] ? t(AFTER[app]) : app) : t('applied') }), error: app === 'failed' }
+    }
+    const actionNotice = (note) => note ? h('div', { role: 'status', style: { marginBottom: 12, fontSize: 13, color: note.error ? ERROR : OK, overflowWrap: 'anywhere' } },
+      note.text,
+      note.details ? h('details', { style: { marginTop: 8 } }, h('summary', { style: { cursor: 'pointer' } }, t('errorDetails')), h('pre', { style: { whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto', fontSize: 12 } }, note.details), note.logPath ? h('div', null, t('operationLog', { path: note.logPath })) : null) : null) : null
+    function WslBundleUpdates({ bundle, disabled, onBusy, onChanged }) {
+      const [listing, setListing] = React.useState(null)
+      const [work, setWork] = React.useState(null)
+      const [note, setNote] = React.useState(null)
+      const [prereleases, setPrereleases] = React.useState(() => bundle.version?.includes('-') ?? false)
+      const check = async () => {
+        setWork('check'); onBusy(true); setNote(null)
+        try {
+          const r = await api('wsl-bridge/plugins', { action: 'versions', name: bundle.name })
+          if (r.error) setNote({ text: r.error, error: true })
+          else if (r.result?.status !== 'listed') setNote({ text: r.result?.reason ?? t('updateFailed'), error: true })
+          else setListing(r.result)
+        } catch (e) { setNote({ text: String(e), error: true }) } finally { setWork(null); onBusy(false) }
+      }
+      const update = async (version) => {
+        setWork('update'); onBusy(true); setNote(null)
+        try {
+          const r = await api('wsl-bridge/plugins', { action: 'update', name: bundle.name, version, registry: listing.registry })
+          if (r.error) setNote({ text: r.error, error: true })
+          else {
+            const outcome = outcomeText(t('actUpdate', { name: bundle.name }), r.result)
+            setNote(r.follow?.error ? { ...outcome, text: outcome.text + ' ' + t('followFailed', { from: r.follow.from ?? '', error: r.follow.error }), error: true } : outcome)
+            setListing(null); onChanged(r.result?.result?.error ? undefined : r.result?.result?.version)
+          }
+        } catch (e) { setNote({ text: String(e), error: true }) } finally { setWork(null); onBusy(false) }
+      }
+      const versions = (listing?.versions ?? []).filter(v => v.bundle && !v.deprecated && !v.incompatible && (prereleases || !v.prerelease))
+      return h('section', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+        h('div', { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12 } },
+          h('button', { type: 'button', disabled: disabled || work !== null, onClick: () => void check(), style: { padding: '6px 12px', borderRadius: 8, border: `1px solid ${BORDER}`, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 13, cursor: 'pointer' } }, work === 'check' ? t('checkingUpdates') : t('checkUpdates')),
+          h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: MUTED } }, h('input', { type: 'checkbox', checked: prereleases, disabled: disabled || work !== null, onChange: e => setPrereleases(e.target.checked) }), t('showPrereleases'))),
+        listing ? h('div', { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 } }, versions.length ? versions.map(v => h('button', { key: v.version, type: 'button', disabled: disabled || work !== null, onClick: () => void update(v.version), style: { padding: '6px 12px', borderRadius: 8, border: 0, background: 'var(--dsw-alias-accent-primary, #4c7cf3)', color: '#fff', font: 'inherit', fontSize: 13, cursor: 'pointer' } }, t('updateTo', { version: v.version }), v.tags?.length ? ` (${v.tags.join(', ')})` : '')) : h('span', { style: { fontSize: 13, color: MUTED } }, t('noUpdates'))) : null,
+        work === 'update' ? h('span', { style: { fontSize: 13, color: MUTED } }, t('updatingPlugin')) : null,
+        actionNotice(note))
     }
     function Toggle({ on, busy, onChange }) {
       return h('button', {
@@ -734,12 +781,12 @@ window.__ModuleLoader__.load({
       return [t('partsTotal', { count: rows.length }), ...(running ? [t('partsRunning', { count: running })] : []), ...(off ? [t('partsOff', { count: off })] : []), ...(failed ? [t('partsFailed', { count: failed })] : [])].join(' · ')
     }
     // A bundle's long description, read by the WSL Host and drawn with the official document view.
-    function WslDetailDocument({ name, version }) {
+    function WslDetailDocument({ name, version, preview = false }) {
       const language = useLanguage()
       const [state, setState] = React.useState({ status: 'loading' })
       const read = () => {
         setState({ status: 'loading' })
-        api(`wsl-bridge/plugins?${new URLSearchParams({ name, language })}`).then((r) => setState(
+        api(`wsl-bridge/plugins?${new URLSearchParams({ name, language, ...(preview ? { preview: '1', version } : {}) })}`).then((r) => setState(
           r.detail ? { status: 'ready', detail: r.detail } : { status: 'error', message: t('detailFailed') },
         ), (e) => setState({ status: 'error', message: String(e) }))
       }
@@ -747,8 +794,8 @@ window.__ModuleLoader__.load({
       const path = state.status === 'ready' && state.detail.status === 'found' ? state.detail.path : undefined
       const images = React.useMemo(() => path === undefined ? undefined : {
         resolve: (destination) => /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/iu.test(destination) ? undefined
-          : new URL(`wsl-bridge/plugin-file?${new URLSearchParams({ bundle: name, document: path, path: destination })}`, document.baseURI).href,
-      }, [name, path])
+          : new URL(`wsl-bridge/plugin-file?${new URLSearchParams({ bundle: name, document: path, path: destination, ...(preview ? { preview: '1', version } : {}) })}`, document.baseURI).href,
+      }, [name, path, preview, version])
       if (!UI?.DetailDocument) {
         if (state.status !== 'ready' || state.detail.status !== 'found') return null
         return h('pre', { style: { whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.6, color: MUTED, margin: 0 } }, state.detail.markdown)
@@ -763,11 +810,12 @@ window.__ModuleLoader__.load({
     function WslBundlePage({ name, distro, onBack }) {
       useLanguage()
       const [page, setPage] = React.useState(null)
+      const [updatedVersion, setUpdatedVersion] = React.useState(null)
       const [busy, setBusy] = React.useState(null)
       const [note, setNote] = React.useState(null)
       const load = () => api(`wsl-bridge/plugins?${new URLSearchParams({ name })}`).then(setPage, (e) => setPage({ connected: false, error: String(e) }))
       React.useEffect(() => { void load() }, [name])
-      const b = page?.bundle
+      const b = page?.bundle && { ...page.bundle, ...(updatedVersion ? { version: updatedVersion } : {}) }
       // Components move through loading and unloading on their own; look again until they settle.
       const settling = b?.rows?.some((r) => r.enabled ? r.phase === 'loading' || r.phase === 'pending' || r.phase === 'unloading' : r.phase !== null && r.phase !== 'failed')
       React.useEffect(() => { if (!settling) return; const t = setTimeout(() => void load(), 1200); return () => clearTimeout(t) }, [page])
@@ -821,8 +869,9 @@ window.__ModuleLoader__.load({
         head,
         description ? h('p', { style: { margin: 0, fontSize: 14, lineHeight: '22px', color: MUTED, overflowWrap: 'anywhere' } }, description) : null,
         b.error ? h('p', { role: 'status', style: { margin: 0, fontSize: 13, color: ERROR } }, b.error) : null,
-        note ? h('div', { role: 'status', style: { fontSize: 13, color: note.error ? ERROR : OK } }, note.text) : null,
-        h('div', { style: { marginTop: 8 } }, h(WslDetailDocument, { name: b.name, version: b.version })),
+        actionNotice(note),
+        b.update === 'registry' ? h(WslBundleUpdates, { bundle: b, disabled: busy !== null, onBusy: on => setBusy(on ? 'update' : null), onChanged: version => { if (version) setUpdatedVersion(version); void load() } }) : null,
+        h('div', { style: { marginTop: 8 } }, h(WslDetailDocument, { name: b.name, version: b.version, preview: !!updatedVersion })),
         b.rows.length ? h('section', { style: { display: 'flex', flexDirection: 'column', gap: 4, marginTop: 16 } },
           h('h4', { style: { margin: 0, fontSize: 14, fontWeight: 500 } }, t('parts'), h('span', { style: { fontWeight: 400, color: MUTED, marginLeft: 8 } }, partsSummary(b.rows))),
           !b.enabled ? h('span', { style: { fontSize: 12, color: FAINT } }, t('partsDisabled')) : null,
@@ -930,13 +979,14 @@ window.__ModuleLoader__.load({
             onKeyDown: (e) => { if (e.key === 'Enter' && spec.trim()) void act({ action: 'inspect', spec: spec.trim() }, 'install', setChecked) },
             style: { flex: 1, minWidth: 0, padding: '6px 10px', borderRadius: 8, border: `1px solid ${BORDER}`, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 13 } }),
           inspected
-            ? button(busy === 'install' ? t('installing') : t('install'), () => void act({ action: 'install', spec: spec.trim(), name: inspected.name }, 'install', (r) => { outcome(t('actInstall', { name: inspected.name ?? spec.trim() }))(r); if (!r?.error && r?.application !== 'failed') { setSpec(''); setChecked(null) } }), { primary: true, disabled: busy !== null })
+            ? button(busy === 'install' ? t('installing') : t('install'), () => void act({ action: 'install', spec: spec.trim(), name: inspected.name, expected: inspected.kind === 'registry' ? { name: inspected.name, version: inspected.version } : undefined }, 'install', (r) => { outcome(t('actInstall', { name: inspected.name ?? spec.trim() }))(r); if (!r?.error && r?.application !== 'failed') { setSpec(''); setChecked(null) } }), { primary: true, disabled: busy !== null })
             : button(busy === 'install' ? t('checkingButton') : t('check'), () => void act({ action: 'inspect', spec: spec.trim() }, 'install', setChecked), { disabled: busy !== null || !spec.trim() })),
         checked?.status === 'refused' ? h('div', { style: { fontSize: 12, color: ERROR } }, checked.reason) : null,
         inspected ? h('div', { style: { fontSize: 12, color: MUTED } }, `${inspected.name ?? spec.trim()}${inspected.version ? ` ${inspected.version}` : ''}${inspected.description ? ` — ${inspected.description}` : ''}${inspected.bundle === false ? t('notBundle') : ''}`) : null,
-        busy === 'install' && inspected ? h('div', { style: { fontSize: 12, color: FAINT } }, t('installWait')) : null)
+        busy === 'install' && inspected ? h('div', { style: { fontSize: 12, color: FAINT } }, t('installWait')) : null,
+        inspected?.kind === 'registry' && inspected.name && inspected.version ? h(WslDetailDocument, { key: `${inspected.name}@${inspected.version}`, name: inspected.name, version: inspected.version, preview: true }) : null)
       return h('div', { style: { padding: '8px 4px', maxWidth: 820 } }, intro,
-        note ? h('div', { role: 'status', style: { marginBottom: 12, fontSize: 13, color: note.error ? ERROR : OK } }, note.text) : null,
+        actionNotice(note),
         install,
         section(t('mine'), mine, t('mineEmpty')),
         section(t('official'), official, t('officialEmpty')),

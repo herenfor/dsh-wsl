@@ -1,6 +1,6 @@
 {
   "name": "@herenfor/dsh-wsl",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "WSL run mode for DeepSeek Harness Desktop on Windows: run chosen tasks, and the plugins they use, in WSL from the Desktop window",
   "license": "MIT",
   "icon": "./icon.svg",
@@ -42,7 +42,9 @@
     },
     "client": {
       "platform": "web",
-      "external": ["@deepseek-ai/dsh-client-ui-primitives"],
+      "external": [
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ],
       "inject": [
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-plugin-manager",

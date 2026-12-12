@@ -20,6 +20,7 @@ import { toWslSpec, wslFilePath } from './paths.mjs'
 import { installSessionRouting } from './routing.mjs'
 import { createChoices, intendedSection, overlayView, REFERENCE_NAMESPACES, resolveSection, wslSection } from './refs.mjs'
 import { translateLoose } from './ids.mjs'
+import { admitted } from './agent/http.mjs'
 import { builtinRoot, isBuiltin } from './agent/index.mjs'
 import { stableDshEntry, check as checkWsl, compareVersions, commandsFor, promptFor } from './setup.mjs'
 import { noteLanguage, language, pick } from './language.mjs'
@@ -84,10 +85,9 @@ function applyRestartRequired(ctx) {
   ctx.logger.info('wsl-mirror: loaded while Desktop was running; it starts working after Desktop restarts')
   const json = (res, value) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)) }
   const route = (path, value) => ctx.effect(() => ctx.webServer.register({
-    kind: 'exact', path,
-    handler(req, res) {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
+    kind: 'exact', auth: 'required', path,
+    handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       json(res, value)
     },
   }), `wsl-mirror: ${path} (restart required)`)
@@ -216,14 +216,15 @@ export async function apply(ctx, config = {}) {
     for (const [key, dispose] of forwarded) if (!want.has(key)) { dispose(); forwarded.delete(key) }
     for (const [key, route] of want) {
       if (forwarded.has(key)) continue
-      try { forwarded.set(key, ws.register({ kind: route.kind, path: route.path, handler: forwardRequest })) } catch (error) { ctx.logger.warn('wsl-mirror: cannot forward %s: %s', key, error.message) }
+      const handler = (req, res, peer) => {
+        if (admitted(ctx, req, res, peer)) return forwardRequest(req, res)
+      }
+      try { forwarded.set(key, ws.register({ kind: route.kind, path: route.path, auth: 'required', handler })) } catch (error) { ctx.logger.warn('wsl-mirror: cannot forward %s: %s', key, error.message) }
     }
   }
   ctx.effect(() => () => { for (const dispose of forwarded.values()) dispose(); forwarded.clear() }, 'wsl-mirror: forwarded routes')
 
   async function forwardRequest(req, res, { origin = false } = {}) {
-    const admission = ctx.connection.admit(req)
-    if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
     const abort = new AbortController()
     res.on('close', () => abort.abort())
     try {
@@ -344,6 +345,7 @@ export async function apply(ctx, config = {}) {
     return json.result.value
   }
   const choices = createChoices({
+    version: reg.composed.release.version,
     load: () => readJson(CHOICES_FILE),
     save: (state) => { try { mkdirSync(dirname(CHOICES_FILE), { recursive: true }); writeFileSync(CHOICES_FILE, `${JSON.stringify(state, null, 2)}\n`) } catch {} },
     call: { windows: callOwn, wsl: callWslApi },
@@ -379,10 +381,9 @@ export async function apply(ctx, config = {}) {
   // never copied from Desktop. GET → { connected, distro, servers, revision, windows: [names set on Desktop] };
   // POST { servers, revision } → replaces the WSL side's `servers`.
   ctx.effect(() => ws.register({
-    kind: 'exact', path: '/wsl-bridge/mcp',
-    async handler(req, res) {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
+    kind: 'exact', auth: 'required', path: '/wsl-bridge/mcp',
+    async handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       noteLanguage(req)
       const reply = (value) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)) }
       const distro = remoteGraph?.distro ?? setup.distro ?? null
@@ -403,10 +404,9 @@ export async function apply(ctx, config = {}) {
     },
   }), 'wsl-mirror: WSL MCP servers route')
   ctx.effect(() => ws.register({
-    kind: 'exact', path: '/wsl-bridge/plugins',
-    async handler(req, res) {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
+    kind: 'exact', auth: 'required', path: '/wsl-bridge/plugins',
+    async handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       noteLanguage(req)
       const reply = (value) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)) }
       const distro = remoteGraph?.distro ?? setup.distro ?? null
@@ -467,10 +467,9 @@ export async function apply(ctx, config = {}) {
   }), 'wsl-mirror: WSL plugins route')
   // Images beside a WSL bundle's detail document: the WSL Host's own detail-file route, read with this bridge's cookie.
   ctx.effect(() => ws.register({
-    kind: 'exact', path: '/wsl-bridge/plugin-file',
-    async handler(req, res) {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
+    kind: 'exact', auth: 'required', path: '/wsl-bridge/plugin-file',
+    async handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       noteLanguage(req)
       if (remoteGraph === undefined) { res.writeHead(503); res.end(); return }
       try {
@@ -588,10 +587,9 @@ export async function apply(ctx, config = {}) {
   ctx.effect(() => () => { if (job?.running) job.running = false }, 'wsl-mirror: install job')
 
   ctx.effect(() => ws.register({
-    kind: 'exact', path: '/wsl-bridge/setup',
-    async handler(req, res) {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
+    kind: 'exact', auth: 'required', path: '/wsl-bridge/setup',
+    async handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       noteLanguage(req)
       if (req.method === 'POST') {
         let body = {}

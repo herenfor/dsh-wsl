@@ -55,6 +55,18 @@ test('versions: same major.minor connects; prereleases order before their releas
   assert.equal(compatibleRelease('0.2.2', '0.3.0'), false)
 })
 
+test('0.3 probes both supported Node lines and installs a compatible Node before DSH', () => {
+  const desktopVersion = '0.3.0-rc.1'
+  const nodes = ['24.22.2', '25.0.0', '26.13.0', '24.22.3', '26.13.1', '27.0.0'].map(version => ({ path: `/n/${version}/node`, version: `v${version}` }))
+  const reuse = evaluate({ desktopVersion, listing: ubuntu, chosen: { mode: 'reuse' }, probe: probe({ nodes, own: { ...own(desktopVersion), engines: '^24.22.3 || >=26.13.1' } }) })
+  assert.equal(reuse.state, 'ready')
+  assert.equal(reuse.node, nodes[3])
+  assert.deepEqual(reuse.checked.nodes.map(n => n.ok), [false, false, false, true, true, true])
+  const fresh = evaluate({ desktopVersion, listing: ubuntu, probe: probe({ nodes: node24 }) })
+  assert.equal(fresh.state, 'needs-node')
+  assert.match(commandsFor(fresh, desktopVersion), /node-v24\.22\.3-linux-x64/)
+})
+
 test('states', () => {
   const at = (listing, p, chosen) => evaluate({ desktopVersion: '0.2.2', listing, chosen, probe: p })
   assert.equal(at({ error: 'ENOENT' }).state, 'no-wsl')
@@ -97,7 +109,7 @@ test('states', () => {
 
 test('commands: Node only when none is new enough; DSH at Desktop\'s exact version; reuse updates their DSH', () => {
   const needsNode = commandsFor({ state: 'needs-node', mode: 'private', arch: 'x86_64' }, '0.2.2-rc.1')
-  assert.match(needsNode, /node-v24\.22\.2-linux-x64\.tar\.xz/)
+  assert.match(needsNode, /node-v24\.22\.3-linux-x64\.tar\.xz/)
   assert.match(needsNode, /PATH="\$HOME\/\.dsh-wsl\/node\/bin:\$PATH" npm install --prefix ~\/\.dsh-wsl\/dsh @deepseek-ai\/dsh@0\.2\.2-rc\.1/)
   const needsDsh = commandsFor({ state: 'needs-dsh', mode: 'private', arch: 'aarch64', node: { path: '/home/s/.local/bin/node' } }, '0.2.2')
   assert.doesNotMatch(needsDsh, /nodejs\.org/)
@@ -131,6 +143,7 @@ test('bridge files are copied once per content stamp', () => {
   mkdirSync(join(plugin, 'transport')); mkdirSync(join(plugin, 'agent'))
   writeFileSync(join(plugin, 'transport', 'daemon.mjs'), 'one'); writeFileSync(join(plugin, 'agent', 'package.json'), '{}')
   writeFileSync(join(plugin, 'transport', 'mux.mjs'), ''); writeFileSync(join(plugin, 'agent', 'index.mjs'), ''); writeFileSync(join(plugin, 'agent', 'preview.mjs'), '')
+  writeFileSync(join(plugin, 'agent', 'http.mjs'), '')
   const home = mkdtempSync(join(tmpdir(), 'dsh-wsl-home-'))
   const first = installBridgeFiles(plugin, home)
   assert.equal(first.copied, true)
@@ -146,7 +159,7 @@ test('bridge files are copied once per content stamp', () => {
 test('bridge files are copied when the plugin is installed under node_modules (every npm install)', () => {
   // 0.1.3 and earlier judged the whole path, so everything was skipped and only the STAMP was written.
   const plugin = join(mkdtempSync(join(tmpdir(), 'dsh-wsl-npm-')), 'node_modules', '@herenfor', 'dsh-wsl')
-  for (const f of ['transport/daemon.mjs', 'transport/mux.mjs', 'transport/client.mjs', 'agent/index.mjs', 'agent/preview.mjs', 'agent/package.json', 'agent/node_modules/dep/index.js', 'agent/lib/part.mjs']) {
+  for (const f of ['transport/daemon.mjs', 'transport/mux.mjs', 'transport/client.mjs', 'agent/index.mjs', 'agent/http.mjs', 'agent/preview.mjs', 'agent/package.json', 'agent/node_modules/dep/index.js', 'agent/lib/part.mjs']) {
     mkdirSync(join(plugin, f, '..'), { recursive: true }); writeFileSync(join(plugin, f), f)
   }
   const home = mkdtempSync(join(tmpdir(), 'dsh-wsl-home-'))

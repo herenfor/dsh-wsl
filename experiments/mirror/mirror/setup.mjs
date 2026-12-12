@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, posix, relative, win32 } from 'node:path'
 
-export const NODE_VERSION = '24.22.2'
+export const NODE_VERSION = '24.22.3'
 export const MIN_NODE = [24, 9, 0]
 export const PROFILE = 'desktop-wsl'
 
@@ -213,6 +213,14 @@ export function minNodeOf(range) {
 }
 const showVersion = (v) => v.join('.')
 
+// DSH publishes a disjunction of Node release lines. A caret is bounded by
+// the next major, so e.g. 25 and early 26 cannot satisfy ^24.22.3.
+function nodeRequirement(range) {
+  const lines = range.split('||').map((part) => ({ min: minNodeOf(part), sameMajor: /^\s*\^/.test(part) })).filter((line) => line.min)
+  return (version) => lines.length === 0 ? nodeOk(version) : lines.some(({ min, sameMajor }) =>
+    nodeOk(version, min) && (!sameMajor || parseVersion(version)[0] === min[0]))
+}
+
 /**
  * Where the WSL side stands. `listing` is {error?} or {distros}; `chosen` is {distro?, mode?, dshEntry?}; `probe` is
  * parseProbe's result for the distribution (absent when there is none). States: no-wsl, no-distro, wsl1, choose (WSL
@@ -230,26 +238,28 @@ export function evaluate({ desktopVersion, listing, chosen = {}, probe }) {
   const base = { configuredEntry: probe?.configuredEntry ?? chosen.dshEntry ?? null, distro: distro.name, distros, home: probe?.home, arch: probe?.arch, own: probe?.own ?? null }
   if (distro.version === 1) return { ...base, state: 'wsl1' }
   if (!probe) return { ...base, state: 'error', error: 'cannot look into the distribution' }
-  const nodeFor = (engines) => {
-    const min = minNodeOf(engines) ?? MIN_NODE
-    return { min, node: probe.nodes.find((n) => nodeOk(n.version, min)) }
+  const nodeFor = (pkg) => {
+    const target = /^0\.3\./.test(desktopVersion) ? `^${NODE_VERSION} || >=26.13.1` : ''
+    const range = target && !compatibleRelease(pkg?.version, desktopVersion) ? target : pkg?.engines || target
+    const matches = nodeRequirement(range)
+    const ok = (n) => matches(n.version)
+    const checked = { dsh: probe.seen ?? [], nodes: probe.nodes.map((n) => ({ ...n, ok: ok(n) })), minNode: showVersion(minNodeOf(range) ?? MIN_NODE), range }
+    return { node: probe.nodes.find(ok), checked }
   }
-  const checked = (min) => ({ dsh: probe.seen ?? [], nodes: probe.nodes.map((n) => ({ ...n, ok: nodeOk(n.version, min) })), minNode: showVersion(min) })
   const named = chosen.dshEntry ? { dshEntry: chosen.dshEntry, entryMissing: probe.entryMissing ?? null } : {}
   let mode = chosen.mode
   if (mode === 'reuse' && (!probe.own || probe.entryMissing)) {
-    const { min, node } = nodeFor(probe.own?.engines)
-    return { ...base, ...named, state: 'reuse-missing', mode, node, checked: checked(min) }
+    return { ...base, ...named, state: 'reuse-missing', mode, ...nodeFor(probe.own) }
   }
   if (mode !== 'reuse' && mode !== 'private') {
-    if (probe.own) { const { min, node } = nodeFor(probe.own.engines); return { ...base, ...named, state: 'choose', node, checked: checked(min) } }
+    if (probe.own) return { ...base, ...named, state: 'choose', ...nodeFor(probe.own) }
     mode = 'private'
   }
   const dsh = mode === 'reuse'
     ? { version: probe.own.version, entry: probe.own.entry, engines: probe.own.engines }
     : probe.dsh && { version: probe.dsh.version, engines: probe.dsh.engines, entry: posix.join(probe.home, '.dsh-wsl', 'dsh', 'node_modules', '@deepseek-ai', 'dsh', probe.dsh.bin ?? 'lib/bin.js') }
-  const { min, node } = nodeFor(dsh?.engines)
-  const at = { ...base, ...named, mode, chosenMode: chosen.mode ?? null, node, checked: checked(min), dshHome: mode === 'private' ? posix.join(probe.home, '.dsh-wsl', 'home') : null }
+  const { node, checked } = nodeFor(dsh)
+  const at = { ...base, ...named, mode, chosenMode: chosen.mode ?? null, node, checked, dshHome: mode === 'private' ? posix.join(probe.home, '.dsh-wsl', 'home') : null }
   if (!dsh) return { ...at, state: node ? 'needs-dsh' : 'needs-node' }
   at.installed = dsh.version
   if (!node) return { ...at, state: 'needs-node' }
@@ -341,7 +351,7 @@ export function promptFor(status, desktopVersion, lang = 'zh') {
 // node_modules folder (every npm install) yet wrote the STAMP.
 const BRIDGE_LAYOUT = 2
 /** Files the WSL side cannot start without: a bridge missing one is copied again whatever its STAMP says. */
-export const BRIDGE_REQUIRED = ['transport/daemon.mjs', 'transport/mux.mjs', 'agent/index.mjs', 'agent/preview.mjs', 'agent/package.json']
+export const BRIDGE_REQUIRED = ['transport/daemon.mjs', 'transport/mux.mjs', 'agent/index.mjs', 'agent/http.mjs', 'agent/preview.mjs', 'agent/package.json']
 
 /** The files under `dir`, as paths relative to it ('/'-separated, sorted), leaving out nested node_modules. */
 function filesUnder(dir, prefix = '') {

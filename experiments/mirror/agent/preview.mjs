@@ -1,5 +1,6 @@
 // Read-only pre-install descriptions, using the same document and image reader as DSH's plugin page.
 import { createRequire } from 'node:module'
+import { admitted } from './http.mjs'
 import { pathToFileURL } from 'node:url'
 import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
@@ -55,9 +56,8 @@ export function registerPreview(ctx) {
     if (!manager) throw new Error('The WSL Host has no plugin document reader')
     return reader = await import(pathToFileURL(createRequire(manager).resolve('@deepseek-ai/dsh-plugin-detail')).href)
   }
-  ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/wsl-bridge/plugin-preview', async handler(req, res) {
-    const admission = ctx.get('connection')?.admit(req)
-    if (!admission || 'rejection' in admission) { res.writeHead(admission?.rejection ?? 403); res.end(); return }
+  ctx.effect(() => ctx.webServer.register({ kind: 'exact', auth: 'required', path: '/wsl-bridge/plugin-preview', async handler(req, res, peer) {
+    if (!admitted(ctx, req, res, peer)) return
     const json = value => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value)) }
     try {
       const query = new URL(req.url, 'http://localhost').searchParams

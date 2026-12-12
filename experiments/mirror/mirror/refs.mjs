@@ -147,7 +147,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
  * @param load - () => saved state or undefined; save - (state) => void.
  * @param call - { windows(endpoint, args, cookie), wsl(endpoint, args) } → the call's value, or throws.
  */
-export function createChoices({ load = () => undefined, save = () => {}, call, cacheMs = 2000, now = Date.now }) {
+export function createChoices({ load = () => undefined, save = () => {}, call, version, cacheMs = 2000, now = Date.now }) {
+  const calls = /^0\.(?:3\.|2\.3\b)/.test(version) ? { ...ROSTER_CALLS, models: ['models/catalog', {}] } : ROSTER_CALLS
   let state = load() ?? {}
   let cookie
   const cache = { windows: undefined, wsl: undefined }
@@ -176,7 +177,7 @@ export function createChoices({ load = () => undefined, save = () => {}, call, c
       if (hit && now() - hit.at < cacheMs) return hit.roster
       if (side === 'windows' && !(pageCookie ?? cookie)) return rosterOf({})
       const answers = {}
-      await Promise.all(Object.entries(ROSTER_CALLS).map(async ([key, [endpoint, args]]) => {
+      await Promise.all(Object.entries(calls).map(async ([key, [endpoint, args]]) => {
         try { answers[key] = side === 'windows' ? await call.windows(endpoint, args, pageCookie ?? cookie) : await call.wsl(endpoint, args) } catch {}
       }))
       const roster = rosterOf(answers)

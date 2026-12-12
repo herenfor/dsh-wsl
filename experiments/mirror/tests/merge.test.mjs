@@ -19,6 +19,14 @@ const remote = {
 }
 const order = (rows) => rows
 
+test('dynamic client rows retain immediate execution, style isolation and package dependencies', () => {
+  const dynamic = { ...row('dsh-sentinel', 's'), immediately: true, isolation: 'style', external: ['@deepseek-ai/dsh-client-ui-primitives/client'] }
+  const { graph } = mergeGraphs(local, { ...remote, graph: { ...remote.graph, entries: [dynamic] } }, order)
+  assert.deepEqual(graph.entries.at(-1), dynamic)
+  assert.equal(graph.batches.at(-1).phase, 'application')
+  assert.deepEqual(requestedPackages('/plugins/dsh-sentinel/assets/theme.css'), ['dsh-sentinel'])
+})
+
 test('remote user rows are added or replace the local row; builtin rows stay local', () => {
   const { graph, mirrored } = mergeGraphs(local, remote, order)
   assert.deepEqual([...mirrored.keys()], ['@deepseek-ai/dsh-client-ui-chat', 'dsh-sentinel'])

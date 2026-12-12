@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
 import { BrokerClient, brokerCredentials } from './broker.mjs'
 import { changeSource, followState, noteFollowed, runDsh, sourceInstallSpec } from './follow.mjs'
+import { admitted } from './http.mjs'
 import { registerPreview } from './preview.mjs'
 
 export const name = 'wsl-agent'
@@ -151,7 +152,9 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: FOLLOW,
-    async handler(req, res) {
+    auth: 'required',
+    async handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       const from = process.env.DSH_WSL_FOLLOW
       const i = process.argv.indexOf('--profile')
       const to = i >= 0 ? process.argv[i + 1] : undefined
@@ -173,7 +176,9 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: EVENTS,
-    handler(req, res) {
+    auth: 'required',
+    handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       if (req.method !== 'GET') { res.writeHead(405); res.end(); return }
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' })
       res.write(frame())

@@ -18,14 +18,16 @@ import { applyWorkspaceFrame, baselineFrames, localizeSessions, mergeWorkspaces,
 import { remoteError, upgradeHeaders, WslMux } from './remote-mux.mjs'
 import { mapScheduleCwds, mergeDeleteInactive, mergeModelCatalog, mergePermissionCatalog, mergePresets, mergeScheduleCatalog, mergeScheduleList, mergeWebProviders, placeSchedule } from './hostlists.mjs'
 import { createChoices, hasModel } from './refs.mjs'
+import { admitted } from './agent/http.mjs'
 import { wslFilePath } from './paths.mjs'
 
 /** Namespaces that belong to this Host whatever they name (handled elsewhere or never per-session). */
-const LOCAL_ONLY = /^(?:settings|credentials|plugins|pluginManager|pluginInventory|pluginMarket|pluginRegistryProbe|pluginRecommendations|cordis|account|remoteAccess|productAnalytics|llm|directoryPicker)\//
+const LOCAL_ONLY = /^(?:settings|credentials|deepseekAuth|plugins|pluginManager|pluginInventory|pluginMarket|pluginRegistryProbe|pluginRecommendations|cordis|account|remoteAccess|productAnalytics|llm|directoryPicker)\//
+const NATIVE_FILES = new Set(['desktopFiles/canOpen', 'desktopFiles/open', 'desktopFiles/applications', 'session/canOpenWorkspacePath', 'session/openWorkspacePath', 'session/workspacePathApplications'])
 const MERGED_LISTS = new Set(['session/list', 'session/search'])
 const SCHEDULE_LISTS = new Set(['schedule/catalog', 'schedule/list', 'schedule/deleteInactive'])
 // Lists a setting picks from: both Hosts' entries, WSL-only ones marked (hostlists.mjs, refs.mjs).
-const PICK_LISTS = new Set(['permissionPresets/catalog', 'web/listProviders', 'session/modelCatalog'])
+const PICK_LISTS = new Set(['permissionPresets/catalog', 'web/listProviders', 'session/modelCatalog', 'models/catalog'])
 const MERGED_STREAMS = new Set(['workspace/follow', 'session/control', '$events'])
 const RUN_TARGETS_FILE = join(homedir(), '.dsh-wsl', 'run-targets.json')
 
@@ -114,7 +116,7 @@ export function installSessionRouting(ctx, { bridge, remoteOrigin, cookie, forwa
   async function call(req, res, next, pathname, endpoint) {
     debug('call', endpoint, available())
     if (pathname === '/api/session/uploadFileBinary') return upload(req, res, next)
-    if (LOCAL_ONLY.test(endpoint) || !available()) return next()
+    if (endpoint === 'models/initializeDefaultModel' || LOCAL_ONLY.test(endpoint) || !available()) return next()
     const body = await readBody(req)
     let message
     try { message = JSON.parse(body.toString('utf8')) } catch { replay(req, body); return next() }
@@ -143,11 +145,12 @@ export function installSessionRouting(ctx, { bridge, remoteOrigin, cookie, forwa
       }
       return reply(res, message.rpcId, mine?.result ?? failure('internal', 'workspace/delete failed'))
     }
-    if ((endpoint === 'session/openWorkspacePath' || endpoint === 'session/workspacePathApplications') && typeof args.request?.path === 'string' && args.request.path.startsWith('/')) {
+    if (NATIVE_FILES.has(endpoint)) {
+      if (typeof args.request?.path !== 'string' || !args.request.path.startsWith('/')) return local()
       // A WSL task's file paths are the WSL Host's (/home/..., /mnt/d/...). Opening happens on this desktop, so the
       // path is turned into this Host's form (\\wsl.localhost\<distro>\..., D:\...) and the call stays here.
       const path = paths().toLocal(args.request.path)
-      if (path !== args.request.path) return local({ ...args, request: { ...args.request, path } })
+      return local({ ...args, request: { ...args.request, path } })
     }
     if (endpoint.startsWith('dynamicCordisRunner/')) {
       const method = endpoint.slice('dynamicCordisRunner/'.length)
@@ -373,10 +376,9 @@ export function installSessionRouting(ctx, { bridge, remoteOrigin, cookie, forwa
 
   // ---- run location of new Sessions in a folder of this Host: GET ?workspaceId= / POST {workspaceId, target}
   ctx.effect(() => ctx.webServer.register({
-    kind: 'exact', path: '/wsl-bridge/run-target',
-    async handler(req, res) {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
+    kind: 'exact', auth: 'required', path: '/wsl-bridge/run-target',
+    async handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       noteLanguage(req)
       let workspaceId = new URL(req.url, 'http://x').searchParams.get('workspaceId')
       let presetAvailable
@@ -414,10 +416,9 @@ export function installSessionRouting(ctx, { bridge, remoteOrigin, cookie, forwa
   // ---- WSL directory browsing for the add-folder dialog: GET ?path= lists, POST {path, name} creates a folder.
   // Paths are the WSL Host's (/home/...); the page turns the chosen one into \\wsl.localhost\<distro>\...
   ctx.effect(() => ctx.webServer.register({
-    kind: 'exact', path: '/wsl-bridge/dirs',
-    async handler(req, res) {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) { res.writeHead(admission.rejection); res.end(); return }
+    kind: 'exact', auth: 'required', path: '/wsl-bridge/dirs',
+    async handler(req, res, peer) {
+      if (!admitted(ctx, req, res, peer)) return
       noteLanguage(req)
       const send = (result) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(result)) }
       if (!available()) return send(failure('wsl/unavailable', pick({ zh: 'WSL 端未连接或版本不同', en: 'The WSL side is not connected or runs a different version' })))
@@ -441,7 +442,7 @@ export function installSessionRouting(ctx, { bridge, remoteOrigin, cookie, forwa
     // The merged streams take in the WSL Host whenever it comes: one opened before WSL connected (Desktop starting,
     // the person still setting WSL up) keeps trying it, and picks it up once it is there.
     if (MERGED_STREAMS.has(endpoint)) return merged(endpoint, payload, signal, await native())
-    if (!available()) return native()
+    if (LOCAL_ONLY.test(endpoint) || !available()) return native()
     let route
     try { route = routeOf(payload?.args, endpoint) } catch (error) { throw remoteError({ code: error.code, message: error.message }) }
     if (route === 'local') return native()

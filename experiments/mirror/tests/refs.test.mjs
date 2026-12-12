@@ -4,6 +4,18 @@ import { applyOps, createChoices, hasModel, intendedSection, keepMachineFields, 
 import { mergeModelCatalog, mergePermissionCatalog, mergePresets, mergeWebProviders } from '../mirror/hostlists.mjs'
 import { sharedNamespaces } from '../mirror/settings.mjs'
 
+test('model references resolve through the catalog of the active DSH release', async () => {
+  for (const [version, method] of [['0.2.2-rc.5', 'session/modelCatalog'], ['0.3.0-rc.1', 'models/catalog']]) {
+    const call = async endpoint => endpoint === method ? { groups: [{ id: 'local', models: [{ id: 'qwen' }] }] } : undefined
+    const choices = createChoices({ version, call: { windows: call, wsl: call } })
+    for (const side of ['windows', 'wsl']) {
+      const roster = await choices.roster(side, 'cookie')
+      assert.equal(hasModel(roster, 'local', 'qwen'), true)
+      assert.equal(hasModel(roster, 'local', 'missing'), false)
+    }
+  }
+})
+
 const windows = rosterOf({
   presets: { presets: [{ id: 'standard', isDefault: true }, { id: 'ptc' }] },
   permissionPresets: { options: [{ value: 'read-only' }, { value: 'workspace-write' }] },

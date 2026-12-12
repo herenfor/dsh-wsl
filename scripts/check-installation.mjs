@@ -22,7 +22,7 @@ const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
 const env = {
   ...process.env, HOME: desk, DSH_HOME: join(desk, '.dsh'),
   XDG_CONFIG_HOME: join(desk, '.config'), XDG_CACHE_HOME: join(desk, '.cache'),
-  DSH_WSL_COMMAND: '/explicit-private-simulator', DSH_WSL_NO_BROKER: '1',
+  DSH_WSL_COMMAND: '/explicit-private-simulator', DSH_WSL_NO_BROKER: '',
   DEEPSEEK_API_KEY: 'local-lifecycle-placeholder', DEEPSEEK_BASE_URL: 'http://127.0.0.1:1/anthropic',
 }
 const checks = [], hosts = new Set()
@@ -69,8 +69,9 @@ async function start(label) {
 async function connected() {
   for (let i = 0; i < 300; i++) {
     const response = await api.route('/wsl-bridge/plugins')
+    assert.equal(response.status, 200, `plugins HTTP ${response.status}: ${redact(logs)}`)
     const value = await response.json()
-    if (value.connected) return value
+    if (value.connected) { assert.ok(Array.isArray(value.bundles), value.error); return value }
     await wait(100)
   }
   throw Error('Bridge did not connect: ' + redact(logs))
@@ -105,13 +106,52 @@ try {
   cpSync(bundle, fixture, { recursive: true })
   const pkg = readJson(join(fixture, 'package.json')); pkg.private = true; pkg.dsh.bundle.platforms = ['linux']
   writeFileSync(join(fixture, 'package.json'), JSON.stringify(pkg))
+  // Give the disposable agent a WSL-only client row and an authenticated route.
+  // The route reports only the credential source, never its value.
+  const agent = join(fixture, 'agent')
+  const manifest = readJson(join(agent, 'package.json'))
+  manifest.exports['.'] = './probe.mjs'
+  manifest.exports['./client'] = './client.js'
+  manifest.dsh.client = { platform: 'web', immediately: true }
+  writeFileSync(join(agent, 'package.json'), JSON.stringify(manifest))
+  writeFileSync(join(agent, 'client.js'), `window.__ModuleLoader__.load({id:'dsh-wsl-agent',factory:()=>({apply(){}})})`)
+  writeFileSync(join(agent, 'probe.mjs'), `
+    import * as agent from './index.mjs'
+    export const inject = [...agent.inject, 'credentials']
+    export function apply(ctx) {
+      agent.apply(ctx)
+      ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/lifecycle-source', auth: 'required', async handler(req, res) {
+        const result = await ctx.credentials.resolve('DEEPSEEK_API_KEY')
+        res.end(result?.source ?? 'missing')
+      }}), 'lifecycle credential check')
+    }`)
   const helper = join(root, 'bridge.mjs')
-  writeFileSync(helper, `process.env.HOME=${JSON.stringify(wsl)};delete process.env.DSH_HOME;process.argv=[process.execPath,${JSON.stringify(join(fixture, 'transport/daemon.mjs'))},...process.argv.slice(2)];await import(${JSON.stringify(pathToFileURL(join(fixture, 'transport/daemon.mjs')).href)});`)
+  writeFileSync(helper, `process.env.HOME=${JSON.stringify(wsl)};delete process.env.DSH_HOME;delete process.env.DEEPSEEK_API_KEY;process.argv=[process.execPath,${JSON.stringify(join(fixture, 'transport/daemon.mjs'))},...process.argv.slice(2)];await import(${JSON.stringify(pathToFileURL(join(fixture, 'transport/daemon.mjs')).href)});`)
   const installed = await command(['add', 'link:' + fixture]); assert.equal(installed.code, 0, installed.text)
   // JSON objects are valid YAML entries; retain the user's existing registry override.
   writeFileSync(patchPath, originalPatch + '- ' + JSON.stringify({ id: 'wsl-mirror', config: { command: process.execPath, args: [helper, '--bridge', '--profile', 'desktop-wsl', '--dsh', entry, '--stamp', 'lifecycle-isolated'] } }) + '\n')
   await start('correct-location-simulator'); await connected()
   const setup = await (await api.route('/wsl-bridge/setup')).json(); assert.equal(setup.state, 'connected')
+  for (const path of ['plugins', 'setup', 'dirs', 'run-target']) {
+    const denied = await fetch(`${origin}/wsl-bridge/${path}`, { headers: { origin } })
+    assert.ok([401, 403].includes(denied.status), `${path} returned ${denied.status} without a cookie`)
+  }
+  assert.equal((await (await api.route('/wsl-bridge/run-target')).json()).wslAvailable, true)
+  assert.equal((await (await api.route('/wsl-bridge/dirs')).json()).ok, true)
+  assert.equal(await (await api.route('/lifecycle-source')).text(), 'desktop-env')
+  const html = await (await api.route('/')).text()
+  const mirrored = /plugins\/\?\?dsh-wsl-agent\/client\.js&rev=[\w-]+/.exec(html)?.[0]
+  assert.ok(mirrored, 'WSL client missing from boot graph')
+  assert.match(await (await api.route('/' + mirrored)).text(), /dsh-wsl-agent/)
+  record('WSL-only client bundle, forwarded route and Desktop credential broker')
+  const { sessionId: remoteId } = await api('session/create', { request: { cwd: `//wsl.localhost/simulator${root}`, agentPreset: 'standard' } })
+  assert.match(remoteId, /^wsl:/)
+  assert.ok(await api('session/state', { request: { sessionId: remoteId } }))
+  assert.ok(await api('session/state', { request: { sessionId } }))
+  assert.ok(Array.isArray((await api('settings/describe')).namespaces))
+  const version = readJson(join(dirname(entry), '../package.json')).version
+  assert.ok(Array.isArray((await api(/^0\.2\.2\b/.test(version) ? 'session/modelCatalog' : 'models/catalog')).groups))
+  record('bridge routes require authentication and both Hosts serve sessions, settings and models')
   for (const [spec, expected] of [['@herenfor/dsh-wsl@0.1.12', /安装位置不正确|Wrong installation location/], ['0.2.17', /版本号|version alone/]]) {
     const response = await api.route('/wsl-bridge/plugins', { action: 'install', spec, ...(spec.includes('dsh-wsl') ? { name: '@herenfor/dsh-wsl' } : {}) })
     const result = await response.json(); assert.match(result.error, expected)

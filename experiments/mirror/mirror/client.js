@@ -7,6 +7,10 @@ window.__ModuleLoader__.load({
   factory: (require) => {
     const React = require('react')
     const h = React.createElement
+    const UI = (() => {
+      try { return require('@deepseek-ai/dsh-client-ui-primitives/client') } catch {}
+      try { return require('@deepseek-ai/dsh-client-ui-primitives') } catch { return undefined }
+    })()
 
     // ---- pictures in WSL tasks named by a relative path (docs/deployment.md, 0.1.11). The chat resolves a picture
     // against the task's folder as the page shows it; for a folder inside WSL that is \\wsl.localhost\<distro>\…, and
@@ -17,7 +21,7 @@ window.__ModuleLoader__.load({
     // which the chat builds from the same folder. Nothing else the chat passes is changed.
     ;(() => {
       let Provider, runtime
-      try { Provider = require('@deepseek-ai/dsh-client-ui-primitives').MarkdownDelegateProvider; runtime = require('react/jsx-runtime') } catch { return }
+      try { Provider = UI?.MarkdownDelegateProvider; runtime = require('react/jsx-runtime') } catch { return }
       // The page exposes jsx-runtime as a frozen namespace whose members read the CommonJS exports (its `default`).
       const exports = runtime?.default
       if (typeof Provider !== 'function' || !exports || typeof exports !== 'object' || Object.isFrozen(exports)) return
@@ -128,8 +132,8 @@ window.__ModuleLoader__.load({
         reuseMissingWhat: '可以填它现在的位置，或者改用插件专用的一份（任务不和你自己的 dsh 同步）。', usePrivate: '改用插件专用一份', entryNotFound: '填的位置没有找到 DSH：{entry}',
         entryLabel: '要复用的 dsh 没被找到，或者想用另一份？填它的位置：', entryLabelPrivate: 'WSL 里已经装了 dsh，只是没被找到？填它的位置就能复用它，不用再装一份：',
         entryHint: '可以填命令名（dsh）、DSH 的包文件夹，或包里的 lib/bin.js，例如 ~/.local/share/dsh-cli/node_modules/@deepseek-ai/dsh。用 WSL 里的路径。', entryUse: '使用这份', entryClear: '恢复自动识别', entryAdvanced: '高级：手动指定 DSH 入口',
-        reuseWhere: '位置：{dir}', needsNodeMin: 'WSL 里没有找到 Node.js {min} 或更新的版本（这份 DSH 要求的）。', needsNodeManager: '用 nvm 等工具管理 Node 的话，也可以自己装一个 Node {major}（例如 nvm install {major}），再点「重新检查」，插件会找到它。',
-        checkedTitle: '查过的位置', checkedNode: 'Node.js（需要 {min} 或更新）', checkedNone: '（一个也没找到）', seenFound: '找到', seenMissing: '不存在', seenNotDsh: '不是 DSH', nodeUsable: '可用', nodeTooOld: '版本太低',
+        reuseWhere: '位置：{dir}', needsNodeMin: 'WSL 里没有找到满足这份 DSH 要求的 Node.js（{min}）。', needsNodeManager: '用 nvm 等工具管理 Node 的话，也可以自己装一个 Node {major}（例如 nvm install {major}），再点「重新检查」，插件会找到它。',
+        checkedTitle: '查过的位置', checkedNode: 'Node.js（需要 {min}）', checkedNone: '（一个也没找到）', seenFound: '找到', seenMissing: '不存在', seenNotDsh: '不是 DSH', nodeUsable: '可用', nodeTooOld: '版本不兼容',
         bridgeLogAt: '连接日志（含 WSL 端启动时的报错）在 Windows 上的 ', probeLogAt: '完整的检查输出在 Windows 上的 ', reuseLocal: '你的 dsh 不是 npm 全局安装的（在 {dir}），插件不替你更新它，以免装出第二份。请用你自己的方式把它更新到 {version}，再点「重新检查」。',
         followIntro: '复用模式：当前是 WSL 中供 Desktop 使用的配置（desktop-wsl），第三方插件跟随你自己的 dsh（配置 {from}）。在这里安装、卸载、开关，也会改到 {from}；你自己的 dsh 下次启动时生效。插件设置会同步，模型、主题等 Desktop 设置不会同步到 {from}。',
         followTag: '跟随 {from} 配置', onlyHereTag: '仅此配置', followTagHint: '与 WSL 中的 {from} 配置同步插件安装、开关和插件设置。', onlyHereTagHint: '当前配置是 WSL 中的 desktop-wsl，供 Desktop 的 WSL 任务使用。此插件未跟随 {from} 配置同步。', followFailed: '已在 WSL 当前配置中完成，但未能同步到 {from} 配置：{error}',
@@ -193,8 +197,8 @@ window.__ModuleLoader__.load({
         reuseMissingWhat: "Enter where it is now, or switch to the plugin's own copy (its tasks are not shared with your own dsh).", usePrivate: "Use the plugin's own copy", entryNotFound: 'No DSH was found at the location you entered: {entry}',
         entryLabel: 'Your dsh was not found, or you want another one? Enter its location:', entryLabelPrivate: 'Already have dsh in WSL, but it was not found? Enter its location to reuse it instead of installing another copy:',
         entryHint: 'A command name (dsh), the DSH package folder, or lib/bin.js in it, such as ~/.local/share/dsh-cli/node_modules/@deepseek-ai/dsh. Use the path as WSL sees it.', entryUse: 'Use this one', entryClear: 'Detect automatically', entryAdvanced: 'Advanced: specify a DSH entry',
-        reuseWhere: 'Location: {dir}', needsNodeMin: 'No Node.js {min} or newer was found in WSL (this DSH requires it).', needsNodeManager: 'If you manage Node with nvm or a similar tool, you can also install Node {major} yourself (for example nvm install {major}) and click "Check again"; the plugin finds it.',
-        checkedTitle: 'Where setup looked', checkedNode: 'Node.js (needs {min} or newer)', checkedNone: '(none found)', seenFound: 'found', seenMissing: 'not there', seenNotDsh: 'not DSH', nodeUsable: 'usable', nodeTooOld: 'too old',
+        reuseWhere: 'Location: {dir}', needsNodeMin: 'No Node.js version in WSL meets this DSH requirement ({min}).', needsNodeManager: 'If you manage Node with nvm or a similar tool, you can also install Node {major} yourself (for example nvm install {major}) and click "Check again"; the plugin finds it.',
+        checkedTitle: 'Where setup looked', checkedNode: 'Node.js (requires {min})', checkedNone: '(none found)', seenFound: 'found', seenMissing: 'not there', seenNotDsh: 'not DSH', nodeUsable: 'usable', nodeTooOld: 'incompatible',
         bridgeLogAt: "The connection log (including the WSL side's start-up errors) is on Windows at ", probeLogAt: 'The full check output is on Windows at ', reuseLocal: 'Your dsh is not an npm global install (it is in {dir}), so the plugin does not update it, which would put a second copy beside it. Update it to {version} your own way, then click "Check again".',
         followIntro: "Reuse mode: this is the WSL profile used by Desktop (desktop-wsl). Third-party plugins follow your own dsh (profile {from}). Installing, uninstalling or switching one here changes {from} too, which your own dsh picks up when it next starts. Plugin settings are synced; Desktop's settings such as model and theme are not written to {from}.",
         followTag: 'Follows {from}', onlyHereTag: 'This profile only', followTagHint: 'Plugin installation, switches and settings are synced with the {from} profile in WSL.', onlyHereTagHint: 'The current profile is desktop-wsl in WSL, used for Desktop tasks that run in WSL. This plugin does not follow the {from} profile.', followFailed: 'Done in the current WSL profile, but not synced to profile {from}: {error}',
@@ -481,7 +485,7 @@ window.__ModuleLoader__.load({
         const said = { found: 'seenFound', missing: 'seenMissing', 'not-dsh': 'seenNotDsh' }
         const lines = [
           '# DSH', ...(c.dsh.length ? c.dsh.map((d) => `${d.path}  ${t(said[d.result] ?? 'seenNotDsh')}${d.dir ? ` → ${d.dir}` : ''}`) : [t('checkedNone')]),
-          '', `# ${t('checkedNode', { min: c.minNode })}`, ...(c.nodes.length ? c.nodes.map((n) => `${n.path}  ${n.version}  ${t(n.ok ? 'nodeUsable' : 'nodeTooOld')}`) : [t('checkedNone')]),
+          '', `# ${t('checkedNode', { min: c.range || `>=${c.minNode}` })}`, ...(c.nodes.length ? c.nodes.map((n) => `${n.path}  ${n.version}  ${t(n.ok ? 'nodeUsable' : 'nodeTooOld')}`) : [t('checkedNone')]),
         ]
         return h('details', { style: { fontSize: 12, color: MUTED } },
           h('summary', { style: { cursor: 'pointer', marginBottom: 6 } }, t('checkedTitle')),
@@ -539,7 +543,7 @@ window.__ModuleLoader__.load({
           checkedList(),
         ]
         else if (s.state === 'needs-node' || s.state === 'needs-dsh') body = [
-          para(ownDsh ? (s.checked ? t('needsNodeMin', { min: s.checked.minNode }) : t('needsNode')) : t('needsPrivate', { version: s.desktopVersion })),
+          para(ownDsh ? (s.checked ? t('needsNodeMin', { min: s.checked.range || `>=${s.checked.minNode}` }) : t('needsNode')) : t('needsPrivate', { version: s.desktopVersion })),
           // Someone who has a DSH of their own that was not found should see this before a 250 MB download.
           !ownDsh && !s.chosenMode ? entryForm(t('entryLabelPrivate')) : null,
           s.state === 'needs-node' && s.checked ? note(t('needsNodeManager', { major: s.checked.minNode.split('.')[0] })) : null,
@@ -757,7 +761,6 @@ window.__ModuleLoader__.load({
       }, h('span', { style: { position: 'absolute', top: 2, left: on ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left .15s' } }))
     }
     // The official component kit, when the page shares it (the Discover tab draws its pages with the same pieces).
-    const UI = (() => { try { return require('@deepseek-ai/dsh-client-ui-primitives') } catch { return undefined } })()
     const SwitchControl = ({ checked, label, disabled, onChange }) => UI?.Switch
       ? h(UI.Switch, { checked, label, disabled, onChange })
       : h(Toggle, { on: checked, busy: disabled, onChange })
@@ -796,7 +799,7 @@ window.__ModuleLoader__.load({
         resolve: (destination) => /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/iu.test(destination) ? undefined
           : new URL(`wsl-bridge/plugin-file?${new URLSearchParams({ bundle: name, document: path, path: destination, ...(preview ? { preview: '1', version } : {}) })}`, document.baseURI).href,
       }, [name, path, preview, version])
-      if (!UI?.DetailDocument) {
+      if (!UI?.DetailDocument || !UI.useDetailDocumentLabels || !UI.detailDocumentState) {
         if (state.status !== 'ready' || state.detail.status !== 'found') return null
         return h('pre', { style: { whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.6, color: MUTED, margin: 0 } }, state.detail.markdown)
       }
@@ -1017,10 +1020,9 @@ window.__ModuleLoader__.load({
           const desktop = globalThis.__DSH_DIRECTORY_PICKER__
           const nativePick = desktop === undefined ? () => c.uiWorkspace.pickDirectory() : () => desktop.pick()
           const injected = () => ({ nativePick, ui: c.uiWorkspace })
-          c.effect(() => c.slots.inject('conversation.hero.workspace.directoryFlow', () => c.slots.inject('sidebar.workspaces.directoryFlow', function* () {
-            yield c.slots.register({ name: 'conversation.hero.workspace.directoryFlow', priority: -1, inject: injected }, FolderFlow)
-            yield c.slots.register({ name: 'sidebar.workspaces.directoryFlow', priority: -1, inject: injected }, FolderFlow)
-          })), 'wsl-mirror: Windows or WSL folder when adding one')
+          for (const name of ['conversation.hero.workspace.directoryFlow', 'sidebar.workspaces.directoryFlow', 'workspace.picker.directoryFlow']) {
+            c.effect(() => c.slots.inject(name, () => c.slots.register({ name, priority: -1, inject: injected }, FolderFlow)), `wsl-mirror: ${name}`)
+          }
         })
         // The tab is named after the distribution the WSL side runs in, once known.
         let tabDistro

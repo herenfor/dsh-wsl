@@ -56,9 +56,14 @@ export function mergeGraphs(local, remote, order, builtinHere = new Set()) {
       batches.push({ phase: batch.phase, url: row.url, rev: row.rev, entries: [id] })
     }
   }
-  for (const row of mirrored.values()) batches.push({ phase: 'application', url: row.url, rev: row.rev, entries: [row.id] })
+  // `immediately` controls factory execution, independently of the parser
+  // bootstrap phase. Keep the Host's phase and the ordered row's metadata.
+  const phases = new Map(remote.graph.batches.flatMap(batch => batch.entries.map(id => [id, batch.phase])))
+  for (const row of entries) if (mirrored.has(row.id)) {
+    batches.push({ phase: phases.get(row.id) ?? 'application', url: row.url, rev: row.rev, entries: [row.id] })
+  }
   const rev = createHash('sha256').update(JSON.stringify({ entries, batches })).digest('base64url').slice(0, 12)
-  return { graph: { rev, release: local.release, entries, batches }, mirrored, dropped, kept }
+  return { graph: { ...local, rev, entries, batches }, mirrored, dropped, kept }
 }
 
 /**

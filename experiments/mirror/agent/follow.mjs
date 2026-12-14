@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFil
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 export const AGENT = 'dsh-wsl-agent'
 export const WINDOWS_BUNDLE = '@herenfor/dsh-wsl'
@@ -26,8 +27,13 @@ export const STATE_DIR = join(homedir(), '.dsh-wsl', 'follow')
 const bundlesOf = (pkg) => (Array.isArray(pkg?.dsh?.profile?.bundles) ? pkg.dsh.profile.bundles : [])
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-/** The package a module name belongs to: `dsh-x/part` → dsh-x, `@scope/name/part` → @scope/name. */
-export const packageOf = (name) => (typeof name !== 'string' ? undefined : name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name.split('/')[0])
+/** The package a module name belongs to: `dsh-x/part` → dsh-x, `@scope/name/part` → @scope/name, or a node_modules path/URL. */
+export const packageOf = (name) => {
+  if (typeof name !== 'string') return undefined
+  const nm = /\/node_modules\/((?:@[^/]+\/)?[^/]+)(?:\/|$)/.exec(name)
+  if (nm) return nm[1]
+  return name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name.split('/')[0]
+}
 
 /**
  * desktop-wsl's plugin manifest after following the source. `state` is what the last sync followed ({ deps, bundles }).
@@ -56,37 +62,68 @@ export function insertedIds(items) {
   return ids
 }
 
+const PROFILE_URL_TOKEN = 'dsh-profile-url:///'
+const PROFILE_PATH_TOKEN = 'dsh-profile-path:///'
+
+function profilePrefixes(dir) {
+  if (typeof dir !== 'string' || dir === '') return { url: undefined, path: undefined, urls: [], paths: [] }
+  const dirs = [dir]
+  try { const real = realpathSync(dir); if (!dirs.includes(real)) dirs.push(real) } catch {}
+  const paths = dirs.map((d) => (d.endsWith('/') ? d : `${d}/`))
+  const urls = dirs.map((d) => pathToFileURL(d).href.replace(/\/?$/, '/'))
+  return { url: urls[0], path: paths[0], urls, paths }
+}
+
 /**
  * Three-way merge of the followed plugins' config items. `source` and `target` are the two patch lists, `base` the
  * followed items as of the last sync ({ id: item }); an item is followed when `owned(item)`.
+ * When `dirs` (`{ sourceDir, targetDir }`) is given, profile-local `file://` URLs and paths in `item.name` are
+ * normalized across profiles so relative bundle plugins do not bounce between profiles, and duplicate followed ids
+ * collapse to one entry.
  * @returns { source, target, base, changed: { source: bool, target: bool } } with the lists in their original order
  *   (new items appended).
  */
-export function mergePatches(source, target, base, owned) {
-  const index = (list) => new Map(list.filter((i) => i && typeof i.id === 'string' && owned(i)).map((i) => [i.id, i]))
+export function mergePatches(source, target, base, owned, dirs = {}) {
+  const sp = profilePrefixes(dirs.sourceDir); const tp = profilePrefixes(dirs.targetDir)
+  const urls = [...new Set([...sp.urls, ...tp.urls])]; const paths = [...new Set([...sp.paths, ...tp.paths])]
+  const toBase = (item) => {
+    if (!item || typeof item !== 'object' || typeof item.name !== 'string') return item
+    for (const prefix of urls) if (item.name.startsWith(prefix)) return { ...item, name: PROFILE_URL_TOKEN + item.name.slice(prefix.length) }
+    for (const prefix of paths) if (item.name.startsWith(prefix)) return { ...item, name: PROFILE_PATH_TOKEN + item.name.slice(prefix.length) }
+    return item
+  }
+  const forSide = (item, side) => {
+    if (!item || typeof item !== 'object' || typeof item.name !== 'string') return item
+    if (side.url && item.name.startsWith(PROFILE_URL_TOKEN)) return { ...item, name: side.url + item.name.slice(PROFILE_URL_TOKEN.length) }
+    if (side.path && item.name.startsWith(PROFILE_PATH_TOKEN)) return { ...item, name: side.path + item.name.slice(PROFILE_PATH_TOKEN.length) }
+    return item
+  }
+  const index = (list) => new Map(list.filter((i) => i && typeof i.id === 'string' && owned(i)).map((i) => [i.id, toBase(i)]))
   const s = index(source); const t = index(target)
   const ids = new Set([...s.keys(), ...t.keys(), ...Object.keys(base ?? {})])
   const result = {}
   for (const id of ids) {
-    const sv = s.get(id); const tv = t.get(id); const bv = base?.[id]
+    const sv = s.get(id); const tv = t.get(id); const bv = toBase(base?.[id])
     // Unchanged on one side: the other side's version. Both changed: the source's.
     const pick = same(sv, tv) ? sv : same(tv, bv) ? sv : same(sv, bv) ? tv : sv
     if (pick !== undefined) result[id] = pick
   }
-  const apply = (list, side) => {
+  const apply = (list, side, prefixes) => {
     let changed = false
-    const out = []
+    const out = []; const seen = new Set()
     for (const item of list) {
       if (!item || typeof item.id !== 'string' || !side.has(item.id)) { out.push(item); continue }
-      const want = result[item.id]
-      if (want === undefined) { changed = true; continue }
+      const raw = result[item.id]
+      if (raw === undefined || seen.has(item.id)) { changed = true; continue }
+      seen.add(item.id)
+      const want = forSide(raw, prefixes)
       if (!same(want, item)) changed = true
       out.push(want)
     }
-    for (const [id, item] of Object.entries(result)) if (!side.has(id) && !list.some((i) => i?.id === id)) { out.push(item); changed = true }
+    for (const [id, item] of Object.entries(result)) if (!side.has(id) && !list.some((i) => i?.id === id)) { out.push(forSide(item, prefixes)); changed = true }
     return { list: out, changed }
   }
-  const ns = apply(source, s); const nt = apply(target, t)
+  const ns = apply(source, s, sp); const nt = apply(target, t, tp)
   return { source: ns.list, target: nt.list, base: result, changed: { source: ns.changed, target: nt.changed } }
 }
 
@@ -157,7 +194,7 @@ export function syncFollow({ home, from, to, dshEntry, run, log, stateDir = STAT
     // The comment lines a file starts with are kept when it is written (the items' own comments are not).
     const header = (t) => { const lines = t.split('\n'); const n = lines.findIndex((l) => !/^\s*(#|$)/.test(l)); const head = (n < 0 ? lines : lines.slice(0, n)).join('\n').trim(); return head ? `${head}\n` : PATCH_HEADER }
     const sourceText = text(sourceDir); const targetText = text(targetDir)
-    const merged = mergePatches(yaml.load(sourceText), yaml.load(targetText), patch, isFollowed)
+    const merged = mergePatches(yaml.load(sourceText), yaml.load(targetText), patch, isFollowed, { sourceDir, targetDir })
     // Back to plain values for comparing next time (Js objects compare by their JSON form).
     patch = JSON.parse(JSON.stringify(merged.base))
     if (merged.changed.target) { writeAtomic(join(targetDir, 'cordis.patch.yml'), header(targetText) + yaml.dump(merged.target)); log('follow: config copied to desktop-wsl') }

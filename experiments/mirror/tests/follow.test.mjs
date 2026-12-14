@@ -153,3 +153,54 @@ test('follow failures keep stdout diagnostics as well as stderr and do not mark 
     const run = runDsh(fake, process.env)([]); assert.equal(run.status, 1); assert.match(run.stdout, /on stdout/); assert.match(run.stderr, /on stderr/)
   } finally { rmSync(home, { recursive: true, force: true }) }
 })
+
+test('profile-local file URLs rewrite per profile without ping-pong and collapse duplicate ids', () => {
+  const sourceDir = '/tmp/dsh-home/profiles/web'
+  const targetDir = '/tmp/dsh-home/profiles/desktop-wsl'
+  const webUrl = `file://${sourceDir}/node_modules/@scope/tune/ui-chat/index.mjs`
+  const wslUrl = `file://${targetDir}/node_modules/@scope/tune/ui-chat/index.mjs`
+  assert.equal(packageOf(webUrl), '@scope/tune')
+  const owned = (i) => i.id === 'ui-chat-fix' || packageOf(i.name) === '@scope/tune'
+
+  // Both sides already carry the same config under their own profile URL: no writes on either side.
+  const steady = mergePatches(
+    [{ id: 'ui-chat-fix', name: webUrl, config: { transcriptView: 'standard' } }],
+    [{ id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard' } }],
+    { 'ui-chat-fix': { id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard' } } },
+    owned,
+    { sourceDir, targetDir },
+  )
+  assert.deepEqual(steady.changed, { source: false, target: false })
+  assert.equal(steady.source[0].name, webUrl)
+  assert.equal(steady.target[0].name, wslUrl)
+
+  // Desktop changes a setting with a legacy concrete base URL: web receives the change under web's own URL.
+  const desktopEdit = mergePatches(
+    [{ id: 'ui-chat-fix', name: webUrl, config: { transcriptView: 'standard' } }],
+    [{ id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'compact', performanceUsage: 'detailed' } }],
+    { 'ui-chat-fix': { id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard' } } },
+    owned,
+    { sourceDir, targetDir },
+  )
+  assert.deepEqual(desktopEdit.changed, { source: true, target: false })
+  assert.deepEqual(desktopEdit.source, [{ id: 'ui-chat-fix', name: webUrl, config: { transcriptView: 'compact', performanceUsage: 'detailed' } }])
+
+  // Duplicate entries with wrong-profile URLs collapse to one entry per side using each side's own URL.
+  const dup = mergePatches(
+    [
+      { id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard' } },
+      { id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard' } },
+      { id: 'ui-chat-fix', name: webUrl, config: { transcriptView: 'standard' } },
+    ],
+    [
+      { id: 'ui-chat-fix', name: webUrl, config: { transcriptView: 'standard' } },
+      { id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard', performanceUsage: 'detailed' } },
+    ],
+    { 'ui-chat-fix': { id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard' } } },
+    owned,
+    { sourceDir, targetDir },
+  )
+  assert.deepEqual(dup.changed, { source: true, target: true })
+  assert.deepEqual(dup.source, [{ id: 'ui-chat-fix', name: webUrl, config: { transcriptView: 'standard', performanceUsage: 'detailed' } }])
+  assert.deepEqual(dup.target, [{ id: 'ui-chat-fix', name: wslUrl, config: { transcriptView: 'standard', performanceUsage: 'detailed' } }])
+})

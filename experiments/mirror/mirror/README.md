@@ -59,16 +59,16 @@ The WSL plugin page now uses **“This profile only”** and **“Follows web”
 
 ## Tested versions
 
-Tested with DSH **0.2.2-rc.1, 0.2.2-rc.2 and 0.2.2-rc.3**. The scope differs between records:
+Tested with DSH **0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3, 0.3.0-rc.1 and 0.3.0-rc.2**. The scope differs between records:
 
 | Verification | Plugin version | DSH version | Scope |
 | --- | --- | --- | --- |
-| Current local candidate | **0.1.14** | **0.2.2-rc.3** | 64 unit tests; real manager and two isolated Hosts for wrong-location rejection, removal recovery, retained sessions and reinstall; Chinese/English label and sync-failure screenshots |
-| Latest use-side recovery record | **0.1.12** | Desktop / WSL both **0.2.2-rc.3** | Bridge and tuning loaded after configuration repair and restart; `web` was stopped, so creating a session there was not checked online |
-| Historical native Desktop entry acceptance | **0.1.12-dev.1** | Desktop / WSL both **0.2.2-rc.3** | Automatic discovery, persistent old pnpm entry migration, Host / daemon startup and first-restart connection and task mirroring |
-| Earlier compatibility work | Earlier releases | **0.2.2-rc.1, 0.2.2-rc.2** | Historical bridge, plugin-mirroring and installation checks |
+| Current local candidate | **0.1.17** | **0.3.0-rc.2** | 75 unit tests (including profile-local `file://` URL rewrite and duplicate-id deduplication in `follow.mjs`); real manager and two isolated Hosts 7/7 lifecycle checks; zero-drift sync check across local `web` and `desktop-wsl` profiles |
+| Latest native Desktop + WSL check | **0.1.16** (+ `follow.mjs` fix in WSL) | Desktop / WSL both **0.3.0-rc.2** | Auto-discovery after WSL upgrade, live bridge connected, all enabled WSL plugins healthy with 0 broken presets; Electron window UI clicks and packaged `0.1.17` Windows install pending publish |
+| Earlier `0.3.0-rc.1` compatibility work | **0.1.16** | Desktop / WSL both **0.3.0-rc.1** | Bridge, routing, setup and client updates for DSH 0.3.0 |
+| Historical `0.2.2` records | **0.1.12–0.1.15** | **0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3** | Historical native Desktop entry migration, isolated lifecycle checks, and Chinese/English screenshot checks |
 
-The current local setup uses two isolated Linux Hosts in the Desktop and WSL roles. Browser fixtures drive plugin rows and sync failures, with screenshots checked in Chinese and English. The historical native Desktop record covers entry migration, connection and task mirroring after the first restart, with UI checked through code and state.
+The current candidate setup uses two isolated Linux Hosts in the Desktop and WSL roles plus live `0.3.0-rc.2` bridge health checks. Full native Desktop installation of the published `0.1.17` package happens after release.
 
 ## Features in detail
 

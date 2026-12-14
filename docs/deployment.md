@@ -300,3 +300,9 @@ Windows 桥接包只声明支持 `win32`，入口再次检查平台；在 WSL �
 - `@beta` 安装改为检查后锁定准确版本，带原生 `expected` 校验；防止 pnpm 冷静期将新预发布标签改选到 `0.0.0-stage`。不全局关闭冷静期或改 pnpm 安全配置。
 - 安装错误保留 diagnostic / pnpm 日志路径；更新跟随源 profile 的同一准确版本，保留其停用状态；未跟随的插件只更新当前 profile。
 - 本机隔离双 Host、DSH rc.3、Chromium 验证；Windows Desktop 实际使用端尚未验证此版本。
+
+## 0.1.17：跟随同步改写 profile 本地路径并去重（2026-12-14）
+
+- 第三方 bundle 插入相对路径子插件（如 `./ui-chat/index.mjs`）后，Cordis 持久化配置时会写入带当前 profile 目录的 `name: file:///.../profiles/<profile>/node_modules/<pkg>/...`。此前 `follow.mjs` 在 `web` 与 `desktop-wsl` 之间三路合并时原样拷贝 `item.name` 且保留列表中的重复 `id`，导致另一侧启动时因 `name` 与自身 profile 不匹配而再次写入新条目，交替启动后重复条目不断累积。
+- 修复：`mergePatches` 接收 `{ sourceDir, targetDir }`，将 profile 本地 `file://` URL 与路径归一化为占位符参与比较和 `base` 持久化，写回两侧时分别还原为各自 profile 路径；同时按 `id` 折叠重复项，`packageOf` 亦支持识别 `node_modules` 路径/URL 中的包名。
+- 验证：75 项单元测试全过；DSH `0.3.0-rc.2` 真实管理器与隔离双 Host 7/7 生命周期测试全过；真实 Windows Desktop `0.3.0-rc.2` + WSL `0.3.0-rc.2` 联调桥接与已启用插件健康通过，本机 `web`/`desktop-wsl` 重复条目自动收敛为各 1 条且再次启动与二次同步零改动。

@@ -2,15 +2,25 @@
   "testedDshVersions": [
     "0.2.2-rc.1",
     "0.2.2-rc.2",
-    "0.2.2-rc.3"
+    "0.2.2-rc.3",
+    "0.3.0-rc.1",
+    "0.3.0-rc.2"
   ],
   "latestAcceptance": {
-    "date": "2026-11-14",
-    "pluginVersion": "0.1.12",
-    "desktopDshVersion": "0.2.2-rc.3",
-    "wslDshVersion": "0.2.2-rc.3",
-    "scope": "使用端修复配置后重启：桥接连接、两端 rc.3、优化插件加载、旧包路径及重复补丁清理",
-    "limits": "使用端 web 未启动，未在线新建会话；这是已发布 0.1.12 的历史恢复记录，不代表当前候选包的原生 Desktop 验收"
+    "date": "2026-12-14",
+    "pluginVersion": "0.1.16",
+    "desktopDshVersion": "0.3.0-rc.2",
+    "wslDshVersion": "0.3.0-rc.2",
+    "scope": "真实 Windows Desktop 0.3.0-rc.2 与 WSL 0.3.0-rc.2 联调：自动识别升级后的 WSL DSH、桥接在线、desktop-wsl 全部已启用插件零异常、预设正常；0.1.17 的 follow.mjs 修复部署到本机 WSL 桥接后，web 与 desktop-wsl 的重复配置已收敛且二次同步零写入",
+    "limits": "本次未在原生 Electron 窗口内手工新建会话点击验收，0.1.17 打包后的 Windows 端安装待发布后验证"
+  },
+  "rc2CandidateVerification": {
+    "date": "2026-12-14",
+    "pluginVersion": "0.1.17",
+    "dshVersion": "0.3.0-rc.2",
+    "unitTestsPassed": 75,
+    "scope": "75 项单元测试（含 profile 本地 file:// URL 改写与重复 id 折叠）；DSH 0.3.0-rc.2 真实管理器与隔离双 Host 7/7 生命周期验收；以及本机 web/desktop-wsl 真实配置同步零漂移验证",
+    "limits": "隔离生命周期测试由 Linux 私有模拟副本充当 Desktop，0.1.17 npm 包尚未在原生 Windows Desktop 安装"
   },
   "localInstallationVerification": {
     "date": "2026-11-16",

@@ -4,7 +4,8 @@
     "0.2.2-rc.2",
     "0.2.2-rc.3",
     "0.3.0-rc.1",
-    "0.3.0-rc.2"
+    "0.3.0-rc.2",
+    "0.3.0-rc.4"
   ],
   "latestAcceptance": {
     "date": "2026-12-14",
@@ -12,7 +13,15 @@
     "desktopDshVersion": "0.3.0-rc.2",
     "wslDshVersion": "0.3.0-rc.2",
     "scope": "真实 Windows Desktop 0.3.0-rc.2 与 WSL 0.3.0-rc.2 联调：自动识别升级后的 WSL DSH、桥接在线、desktop-wsl 全部已启用插件零异常、预设正常；0.1.17 的 follow.mjs 修复部署到本机 WSL 桥接后，web 与 desktop-wsl 的重复配置已收敛且二次同步零写入",
-    "limits": "本次未在原生 Electron 窗口内手工新建会话点击验收，0.1.17 打包后的 Windows 端安装待发布后验证"
+    "limits": "本次未在原生 Electron 窗口内手工新建会话点击验收；0.1.18 的 Consomme 修复在真实 networkingMode=consomme 环境下的端到端确认待发版后复核"
+  },
+  "rc4CandidateVerification": {
+    "date": "2026-12-18",
+    "pluginVersion": "0.1.18",
+    "dshVersion": "0.3.0-rc.4",
+    "unitTestsPassed": 78,
+    "scope": "78 项单元测试（含 daemon.mjs 直连探测、Consomme localAddress 127.0.0.2 回退与超时清理）；DSH 0.3.0-rc.4 真实管理器与隔离双 Host 7/7 生命周期验收；以及真实 0.3.0-rc.4 宿主上经 localAddress=127.0.0.2 的登录与 RPC 零告警实测",
+    "limits": "隔离生命周期测试由 Linux 私有模拟副本充当 Desktop；测试机 WSL 为 mirrored 模式，未切换真实 networkingMode=consomme 实测，0.1.18 npm 包尚未在原生 Windows Desktop 安装"
   },
   "rc2CandidateVerification": {
     "date": "2026-12-14",

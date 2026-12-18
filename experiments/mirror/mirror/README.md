@@ -59,16 +59,17 @@ The WSL plugin page now uses **“This profile only”** and **“Follows web”
 
 ## Tested versions
 
-Tested with DSH **0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3, 0.3.0-rc.1 and 0.3.0-rc.2**. The scope differs between records:
+Tested with DSH **0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3, 0.3.0-rc.1, 0.3.0-rc.2 and 0.3.0-rc.4**. The scope differs between records:
 
 | Verification | Plugin version | DSH version | Scope |
 | --- | --- | --- | --- |
-| Current local candidate | **0.1.17** | **0.3.0-rc.2** | 75 unit tests (including profile-local `file://` URL rewrite and duplicate-id deduplication in `follow.mjs`); real manager and two isolated Hosts 7/7 lifecycle checks; zero-drift sync check across local `web` and `desktop-wsl` profiles |
-| Latest native Desktop + WSL check | **0.1.16** (+ `follow.mjs` fix in WSL) | Desktop / WSL both **0.3.0-rc.2** | Auto-discovery after WSL upgrade, live bridge connected, all enabled WSL plugins healthy with 0 broken presets; Electron window UI clicks and packaged `0.1.17` Windows install pending publish |
+| Current local candidate | **0.1.18** | **0.3.0-rc.4** | 78 unit tests (including `daemon.mjs` TCP probe and `localAddress: 127.0.0.2` fallback for WSL Consomme); real manager and two isolated Hosts 7/7 lifecycle checks; real `0.3.0-rc.4` HTTP/RPC check over `localAddress: 127.0.0.2` (tested on mirrored WSL; live `networkingMode=consomme` and packaged Windows install pending publish) |
+| Previous local candidate | **0.1.17** | **0.3.0-rc.2** | 75 unit tests (`follow.mjs` profile-local `file://` URL rewrite and duplicate-id deduplication); 7/7 isolated lifecycle checks; zero-drift sync across local `web` and `desktop-wsl` profiles |
+| Latest native Desktop + WSL check | **0.1.16** (+ `follow.mjs` fix in WSL) | Desktop / WSL both **0.3.0-rc.2** | Auto-discovery after WSL upgrade, live bridge connected, all enabled WSL plugins healthy with 0 broken presets; Electron window UI clicks pending |
 | Earlier `0.3.0-rc.1` compatibility work | **0.1.16** | Desktop / WSL both **0.3.0-rc.1** | Bridge, routing, setup and client updates for DSH 0.3.0 |
 | Historical `0.2.2` records | **0.1.12–0.1.15** | **0.2.2-rc.1, 0.2.2-rc.2, 0.2.2-rc.3** | Historical native Desktop entry migration, isolated lifecycle checks, and Chinese/English screenshot checks |
 
-The current candidate setup uses two isolated Linux Hosts in the Desktop and WSL roles plus live `0.3.0-rc.2` bridge health checks. Full native Desktop installation of the published `0.1.17` package happens after release.
+The current candidate setup uses two isolated Linux Hosts in the Desktop and WSL roles plus live `0.3.0-rc.4` HTTP/RPC verification over `localAddress: 127.0.0.2`. Live `networkingMode=consomme` confirmation and native Desktop installation of the published `0.1.18` package happen after release.
 
 ## Features in detail
 

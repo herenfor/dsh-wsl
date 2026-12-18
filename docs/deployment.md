@@ -306,3 +306,10 @@ Windows 桥接包只声明支持 `win32`，入口再次检查平台；在 WSL �
 - 第三方 bundle 插入相对路径子插件（如 `./ui-chat/index.mjs`）后，Cordis 持久化配置时会写入带当前 profile 目录的 `name: file:///.../profiles/<profile>/node_modules/<pkg>/...`。此前 `follow.mjs` 在 `web` 与 `desktop-wsl` 之间三路合并时原样拷贝 `item.name` 且保留列表中的重复 `id`，导致另一侧启动时因 `name` 与自身 profile 不匹配而再次写入新条目，交替启动后重复条目不断累积。
 - 修复：`mergePatches` 接收 `{ sourceDir, targetDir }`，将 profile 本地 `file://` URL 与路径归一化为占位符参与比较和 `base` 持久化，写回两侧时分别还原为各自 profile 路径；同时按 `id` 折叠重复项，`packageOf` 亦支持识别 `node_modules` 路径/URL 中的包名。
 - 验证：75 项单元测试全过；DSH `0.3.0-rc.2` 真实管理器与隔离双 Host 7/7 生命周期测试全过；真实 Windows Desktop `0.3.0-rc.2` + WSL `0.3.0-rc.2` 联调桥接与已启用插件健康通过，本机 `web`/`desktop-wsl` 重复条目自动收敛为各 1 条且再次启动与二次同步零改动。
+
+## 0.1.18：修复 WSL Consomme 网络模式下 `127.0.0.2` 回包不可达（2026-12-18）
+
+- 现象与根因（issue #1）：WSL `networkingMode=consomme` 允许 `dsh --host 127.0.0.2 --port 0` 在 Linux `lo` 上正常监听且不转发到 Windows（`ConsommeNetworking.cpp` 仅拦截 `127.0.0.1`），但同时启用了策略路由 `1: from all ipproto tcp lookup 127`（将发往 `127.0.0.1/32` 的 TCP 包经 `loopback0` 发给 Windows）。原 `daemon.mjs` 调用 `connect(port, '127.0.0.2')` 未指定 `localAddress` 时，Linux 按 `local 127.0.0.0/8 ... src 127.0.0.1` 自动选择源地址 `127.0.0.1`，导致 DSH 回包的 SYN-ACK 发往 `127.0.0.1` 被策略路由送出 `loopback0`，而 Consomme 用户态协议栈未见过对应的 SYN，直接丢弃回包，连接超时不可用。
+- 为什么不改回 `127.0.0.1`：监听 `127.0.0.1` 会被 WSL localhost forwarding 暴露给 Windows（破坏 `0.2.2` 无默认鉴权插件路由与 `0.3.0` 匿名路由的隔离边界），且会把全部桥接流量绕出 `loopback0` 进入 Consomme。
+- 修复：`daemon.mjs` 在 DSH Host 报出监听端口后、对外宣告 `running` 前执行一次轻量 TCP 探测（`chooseConnectLocalAddress`）：NAT / Mirrored 下直连毫秒级通过，继续走无 `localAddress` 快路径（避免每次连接触发 `GnsPortTracker` 的 `bind(0)` 开销）；Consomme 下直连超时后自动切换为 `connect({ host: '127.0.0.2', port, localAddress: '127.0.0.2' })`，让 SYN 与 SYN-ACK 均为 `127.0.0.2 <-> 127.0.0.2`，全程留在 Linux `lo` 且零暴露给 Windows。
+- 验证：78 项单元测试全过（含 `daemon.test.mjs`）；DSH `0.3.0-rc.4` 真实管理器与隔离双 Host 7/7 生命周期测试全过；真实 `0.3.0-rc.4` 宿主上验证 `localAddress: '127.0.0.2'` 登录与 `models/catalog` RPC 零告警。测试机为 mirrored 模式，真实 `networkingMode=consomme` 环境确认待发版后验证。

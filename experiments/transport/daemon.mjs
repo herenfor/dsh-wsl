@@ -9,7 +9,9 @@
 // (../agent) when they are missing; both are local operations.
 // Run directory ~/.dsh-wsl/run/<profile>/ (mode 700): rpc.sock, daemon.token (600), daemon.log, daemon.json.
 // The DSH Host listens on 127.0.0.2, which WSL's localhost forwarding does not expose to Windows; the only way in from
-// Windows is a bridge, and a bridge must present the daemon token the run directory holds.
+// Windows is a bridge, and a bridge must present the daemon token the run directory holds. Under WSL Consomme mode,
+// policy routing table 127 sends TCP replies addressed to 127.0.0.1 out loopback0 where Consomme drops them, so an
+// unbound client to 127.0.0.2 hangs; binding localAddress 127.0.0.2 keeps both directions on Linux lo.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, chmodSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -91,6 +93,30 @@ function ensureProfile(dsh) {
 const log = (message) => { try { appendFileSync(LOG, `${new Date().toISOString()} ${message}\n`, { mode: 0o600 }) } catch {} }
 const masked = (text) => text.replace(/token=[A-Za-z0-9_-]+/g, 'token=***')
 
+export function probeTcp(options, timeoutMs = 400, dial = connect) {
+  return new Promise((resolve) => {
+    let done = false, socket
+    const finish = (ok) => { if (done) return; done = true; clearTimeout(timer); socket?.destroy(); resolve(ok) }
+    try { socket = dial(options) } catch { return resolve(false) }
+    const timer = setTimeout(() => finish(false), timeoutMs)
+    timer.unref?.()
+    socket.once('connect', () => finish(true))
+    socket.on('error', () => finish(false))
+  })
+}
+
+/**
+ * Decide whether bridge connections to `host:port` need `localAddress: host`.
+ * Direct connect stays the fast path (avoids per-connection port-0 bind overhead in NAT/Mirrored); when replies to
+ * Linux's default 127.0.0.1 source address are routed away (e.g. WSL Consomme table 127 -> loopback0), binding
+ * `localAddress: host` keeps both SYN and SYN-ACK on Linux lo without exposing the Host on 127.0.0.1.
+ */
+export async function chooseConnectLocalAddress(port, host = DSH_HOST, { probe = probeTcp, timeoutMs = 400 } = {}) {
+  if (await probe({ host, port }, timeoutMs)) return undefined
+  if (await probe({ host, port, localAddress: host }, Math.max(timeoutMs * 4, 1500))) return host
+  return host
+}
+
 // ---- serve ----------------------------------------------------------------------------------------------------------
 async function serve() {
   mkdirSync(RUN, { recursive: true, mode: 0o700 }); chmodSync(RUN, 0o700)
@@ -129,10 +155,21 @@ async function serve() {
       setTimeout(startDsh, 30_000).unref?.(); return
     }
     let out = ''
+    let probing = false
     const onLine = (chunk) => {
       out += chunk.toString('utf8')
       const m = /dsh web: (http:\/\/[^/\s]+)\/\?token=([A-Za-z0-9_-]+)/.exec(out)
-      if (m && dsh.state === 'starting') { dsh = { state: 'running', origin: m[1], token: m[2], pid: child.pid, version: dsh.version }; restarts = 0; log(`dsh running at ${m[1]} pid ${child.pid}`); announce() }
+      if (m && dsh.state === 'starting' && !probing) {
+        probing = true
+        const origin = m[1]; const token = m[2]; const port = Number(new URL(origin).port)
+        void chooseConnectLocalAddress(port, DSH_HOST).then((localAddress) => {
+          if (current !== child || dsh.state !== 'starting') return
+          dsh = { state: 'running', origin, token, pid: child.pid, version: dsh.version, localAddress }
+          restarts = 0
+          log(`dsh running at ${origin} pid ${child.pid}${localAddress ? ` (client localAddress ${localAddress})` : ''}`)
+          announce()
+        })
+      }
       if (out.length > 65536) out = out.slice(-8192)
     }
     child.stdout.on('data', onLine)
@@ -168,7 +205,7 @@ async function serve() {
       mux.on('stream', (stream, target) => {
         if (target?.kind !== 'dsh' || dsh.state !== 'running') { stream.destroy(new Error(`no target ${JSON.stringify(target)} (dsh ${dsh.state})`)); return }
         const port = Number(new URL(dsh.origin).port)
-        const tcp = connect(port, DSH_HOST)
+        const tcp = connect({ host: DSH_HOST, port, ...(dsh.localAddress ? { localAddress: dsh.localAddress } : {}) })
         stream.pipe(tcp).pipe(stream)
         const close = (e) => { tcp.destroy(); stream.destroy(e) }
         tcp.once('error', close); stream.once('error', () => tcp.destroy())
@@ -271,6 +308,11 @@ async function bridge() {
   process.stdin.once('end', () => socket.end())
 }
 
-if (args.includes('--serve')) serve()
-else if (args.includes('--bridge')) bridge()
-else { process.stderr.write('usage: daemon.mjs --serve|--bridge [--profile name]\n'); process.exit(2) }
+const isMain = Boolean(process.argv[1]) && (() => {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)) } catch { return false }
+})()
+if (isMain) {
+  if (args.includes('--serve')) serve()
+  else if (args.includes('--bridge')) bridge()
+  else { process.stderr.write('usage: daemon.mjs --serve|--bridge [--profile name]\n'); process.exit(2) }
+}
